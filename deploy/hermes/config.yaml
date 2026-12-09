@@ -1,8 +1,12 @@
 # Hermes config for the NutriMate prototype. Copied into $HERMES_HOME on every start,
 # so edit it here (in git), not on the server. Secrets come from the environment (.env).
 model:
-  default: gemini-2.5-flash        # swap to a paid/other model later: change these two lines only
-  provider: gemini                 # reads GEMINI_API_KEY
+  default: gemini-2.5-flash        # swap to a paid/other model later: change `default` (and the url/key for another vendor)
+  # Google's OpenAI-compatible endpoint, NOT `provider: gemini`: Hermes' native Gemini client merges
+  # parallel tool calls into one broken call ({"query":"egg"}{"query":"bread"}), so meals never logged.
+  provider: custom
+  base_url: https://generativelanguage.googleapis.com/v1beta/openai
+  api_key: ${GEMINI_API_KEY}       # filled in from .env
 timezone: Asia/Kolkata
 
 # The prototype keeps nutrition facts only in our database, never in agent memory.

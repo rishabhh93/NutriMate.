@@ -73,3 +73,7 @@ Gateway run with `TELEGRAM_ALLOWED_USERS` (rejects other users, answers the owne
 - Live rehearsal (Gemini 2.5 Flash): "palak paneer (150 g) and 2 roti" was logged and the model stated its approximation ("counted as 150 g paneer; spinach, cream and oil not included") after the SOUL.md rule against silently treating one dish as another. "Save this dinner as 'usual dinner'" stored it, and in a fresh session "I had my usual dinner today" logged it with identical numbers.
 - Found and fixed: a saved meal logged without a slot became an unslotted meal. The code now infers the slot from local time (04-11 breakfast, 11-15 lunch, 15-19 snack, otherwise dinner) when none is given.
 - Known limitation: one-shot `hermes -z` calls have no memory between them; the Telegram gateway keeps conversation history, so "save that" after a log will work there. Verify on the VPS.
+
+## First VPS run (findings)
+- `hermes-agent` has no `telegram` extra (pip only warns); the image installs `python-telegram-bot[webhooks]==22.6` directly.
+- With `provider: gemini` (Hermes' native Gemini client) a message needing several food lookups produced one merged, unparseable tool call (`{"query":"egg"}{"query":"brown bread"}{"query":"coffee"}`) and the reply was "Response truncated due to output length limit". Using Google's OpenAI-compatible endpoint (`provider: custom`, `api_key: ${GEMINI_API_KEY}`) fixes it: the same message logs correctly.
