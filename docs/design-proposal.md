@@ -6,6 +6,8 @@ Status: **DRAFT for approval.** Written against `pitch.md` v1.0.
 
 **Verification status of the Hermes Agent assumptions.** "Hemes Agent" is read as **Hermes Agent** (Nous Research, MIT licence). The official docs host (`hermes-agent.nousresearch.com`) was not reachable from my sandbox, so everything below about Hermes comes from search-result summaries only. Those summaries describe a messaging gateway (including Telegram), a built-in cron scheduler, persistent memory files, skills, and `hermes gateway install` for running as a systemd service. Anything more specific, such as MCP support, cron persistence semantics, the user allowlist or the toolset restrictions, is **unverified**. I have therefore made **Phase 0 a Hermes spike with a go/no-go gate** (section 8). I designed the system so that the part that matters (database, nutrition maths, reminder state) does not depend on Hermes internals. If the spike fails, replacing Hermes costs days, not a rewrite.
 
+**LLM provider.** The provider (Anthropic, OpenAI, Gemini, Grok or another) is deliberately undecided and will be chosen near the end. Nothing in the design depends on it: the database, nutrition maths and reminder state live in our own tool package, and the model and key are config values only. Hermes' provider support is unverified (Phase 0 checks it). Cost figures in section I assume a small Claude model and will change with the provider.
+
 **Pricing status.** Claude price figures come from third-party pricing sites. They are not from Anthropic's page. Re-check them before relying on the cost section.
 
 ---
@@ -104,7 +106,7 @@ Honest answer: for this product a plain Python app would also work. Telegram lib
 | Search | SQLite **FTS5** with synonyms and aliases, then **the LLM picks from the top-k candidates** | "chapati/roti/phulka" mapping. | Embeddings/vector DB | No vector DB. FTS5 plus an alias table plus LLM re-ranking of 5–8 candidates is sufficient. |
 | Scheduling | Hermes cron (D1) or our loop | Proactive messages. | systemd timers, APScheduler, Celery | Celery/Redis: no. |
 | Telegram | Hermes gateway, **long polling**, user-id allowlist | No inbound endpoint. | Webhooks | Webhooks would force a domain and HTTPS for nothing. **No HTTPS needed anywhere in MVP.** |
-| LLM | **Claude Haiku 5.5** default. Optional escalation to Sonnet 5.5 for hard recipe decomposition. | Cheap, fast tool use. | Sonnet for everything | Too expensive for your budget (section I). |
+| LLM | **Provider and model not fixed (your decision, to be made at the end).** Working assumption for estimates: a small, cheap Claude model (Haiku). | Interprets food text and picks tools. | Anthropic, OpenAI, Gemini or Grok keys, in any mix | Keep it swappable: model and key live only in config. The Phase 2 eval set is what lets you compare models fairly. |
 | Voice (Phase 6) | **faster-whisper `small` locally** | Transcription at ₹0, fits easily in 16 GB. | Groq/OpenAI Whisper API | Local is free. A hosted Whisper API costs cents per month and is a fallback if Hindi accuracy is poor. |
 | Deployment | **Docker Compose**, one VPS | Reproducible, easy redeploy. | systemd + venv | Compose is justified: pinned versions, restart policy, easy rollback. |
 | Logs | JSON logs to stdout, Docker log rotation | Basic debuggability. | ELK/Loki | No. `docker logs` plus `grep` is enough. |
