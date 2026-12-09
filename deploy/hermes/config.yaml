@@ -1,0 +1,27 @@
+# Hermes config for the NutriMate prototype. Copied into $HERMES_HOME on every start,
+# so edit it here (in git), not on the server. Secrets come from the environment (.env).
+model:
+  default: gemini-2.5-flash        # swap to a paid/other model later: change these two lines only
+  provider: gemini                 # reads GEMINI_API_KEY
+timezone: Asia/Kolkata
+
+# The prototype keeps nutrition facts only in our database, never in agent memory.
+memory:
+  memory_enabled: false
+  user_profile_enabled: false
+
+# Only our tools. Hermes' default Telegram toolset includes terminal, file, web, code
+# execution and cron creation; an explicit empty list removes all of those and leaves just
+# the MCP server below (verified with hermes_cli.tools_config._get_platform_tools on 0.19.0:
+# result = nutrimate + kanban, no terminal/file/web/code_execution/cronjob).
+platform_toolsets:
+  telegram: []
+  cli: []
+
+mcp_servers:
+  nutrimate:
+    command: /opt/venv/bin/python
+    args: ["-m", "nutrimate.mcp_server"]
+    env:
+      PYTHONPATH: /app
+      NUTRIMATE_DB: /data/nutrimate.db

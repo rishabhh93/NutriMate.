@@ -3,6 +3,12 @@ import sqlite3
 from importlib import resources
 from pathlib import Path
 
+# (target user_version, sql file). Append only; never edit an applied file.
+MIGRATIONS = [
+    (1, "schema.sql"),
+    (2, "002_reminders.sql"),
+]
+
 
 def connect(path: str | Path = ":memory:") -> sqlite3.Connection:
     conn = sqlite3.connect(str(path))
@@ -10,15 +16,18 @@ def connect(path: str | Path = ":memory:") -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys = ON")
     if str(path) != ":memory:":
         conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA busy_timeout = 5000")
     return conn
 
 
 def migrate(conn: sqlite3.Connection) -> None:
-    """Apply schema.sql once. Later phases add numbered files here."""
+    """Apply any migrations newer than the database's user_version."""
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version >= 1:
-        return
-    sql = resources.files("nutrimate.db").joinpath("schema.sql").read_text()
-    conn.executescript(sql)
-    conn.execute("PRAGMA user_version = 1")
-    conn.commit()
+    for target, filename in MIGRATIONS:
+        if target <= version:
+            continue
+        sql = resources.files("nutrimate.db").joinpath(filename).read_text()
+        conn.executescript(sql)
+        conn.execute(f"PRAGMA user_version = {int(target)}")
+        conn.commit()
+        version = target

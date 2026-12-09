@@ -62,5 +62,17 @@ def get_day_summary(local_date: str | None = None) -> dict:
     return tools.get_day_summary(conn(), local_date)
 
 
+@mcp.tool()
+def pending_prompt() -> dict:
+    """Call this first when the user's message looks like an answer to a check-in ("3 eggs and toast"). Returns the meal slot they were last asked about, or null."""
+    return tools.pending_prompt(conn())
+
+
+@mcp.tool()
+def skip_meal(slot: str, local_date: str | None = None) -> dict:
+    """Record that a meal was not eaten. slot: breakfast|lunch|snack|dinner."""
+    return tools.skip_meal(conn(), slot, local_date)
+
+
 if __name__ == "__main__":
     mcp.run()

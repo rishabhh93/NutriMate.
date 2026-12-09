@@ -52,3 +52,14 @@ One consequence to design for: a `no_agent` reminder is not part of the agent co
 
 ## Still to verify
 Gateway run with `TELEGRAM_ALLOWED_USERS` (rejects other users, answers the owner), restart behaviour of a recurring daily job with downtime, whether memory and skill-writing can be turned off, and a Docker image build for the VPS.
+
+---
+
+# Prototype rehearsal (sandbox, same config and instructions as the VPS image; Docker itself not available here)
+
+- `deploy/hermes/config.yaml` restricts Telegram and CLI to our MCP tools. Checked with Hermes' own resolver: the default Telegram toolset includes terminal, file, web, code_execution, browser, cronjob and delegation; with `platform_toolsets: {telegram: [], cli: []}` it resolves to `nutrimate` plus `kanban` only. (`kanban` is a Hermes task-board toolset; no shell access. Left on, noted.)
+- 8 MCP tools discovered. The reminder cron job registers with `*/5 * * * *` and reports its next run in +05:30 (timezone config honoured).
+- With `SOUL.md`: missing rice quantity now produces a question ("How many katoris of dal and rice?") instead of a silent guess; a complete breakfast logs correctly with its assumptions listed (412.82 kcal on the test foods, same as hand arithmetic); a plain reply ("1 katori dal and 2 roti") after an open dinner check-in was saved as dinner via `pending_prompt`; "skip snack" writes a skipped meal.
+- One logging turn: about 11,100 input and 280 output tokens over 3 model calls.
+- One transient empty model reply on the free Gemini tier ("skip snacks today"); retries worked. Watch for rate-limit or empty-response errors in the logs.
+- Not yet exercised: the container build, the live gateway with `TELEGRAM_ALLOWED_USERS`, delivery of a scheduled reminder through the gateway, restart behaviour.

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from . import foods, meals, reports
+from . import foods, meals, reminders, reports
 from .foods import UnknownUnit
 
 
@@ -66,3 +66,16 @@ def get_day_summary(conn: sqlite3.Connection, local_date: str | None = None) -> 
     """Totals and per-meal breakdown for a day (default: today)."""
     d = local_date or meals.local_date_for(meals.now_utc())
     return reports.day_totals(conn, d)
+
+
+def pending_prompt(conn: sqlite3.Connection) -> dict:
+    """Which meal the user was last asked about (and has not answered), or null."""
+    return {"pending": reminders.pending_prompt(conn, meals.now_utc())}
+
+
+def skip_meal(conn: sqlite3.Connection, slot: str, local_date: str | None = None) -> dict:
+    """Record that a meal (breakfast|lunch|snack|dinner) was not eaten."""
+    try:
+        return reminders.skip_meal(conn, slot, local_date)
+    except ValueError as e:
+        return {"error": str(e)}
