@@ -7,6 +7,7 @@ from pathlib import Path
 MIGRATIONS = [
     (1, "schema.sql"),
     (2, "002_reminders.sql"),
+    (3, "003_saved.sql"),
 ]
 
 

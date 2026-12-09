@@ -74,5 +74,32 @@ def skip_meal(slot: str, local_date: str | None = None) -> dict:
     return tools.skip_meal(conn(), slot, local_date)
 
 
+@mcp.tool()
+def save_food(name: str, kcal_per_100g: float, protein_per_100g: float, carbs_per_100g: float,
+              fat_per_100g: float, basis: str = "estimate", aliases: str = "",
+              serving_unit: str | None = None, serving_grams: float | None = None) -> dict:
+    """Save a food that search_foods could not find, so it gets the same numbers every time. basis: 'estimate' (your own estimate, will be labelled as an estimate), 'label' (values the user read from a package) or 'recipe'. Optional serving_unit/serving_grams, e.g. 'plate'/300. Prefer logging known ingredients instead when you can."""
+    return tools.save_food(conn(), name, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
+                           basis, aliases, serving_unit, serving_grams)
+
+
+@mcp.tool()
+def save_meal(name: str, items: list[dict], aliases: str = "") -> dict:
+    """Save a named reusable meal such as 'usual breakfast'. items: [{"food_id", "quantity", "unit"}]. Saving does NOT log it as eaten."""
+    return tools.save_meal(conn(), name, items, aliases)
+
+
+@mcp.tool()
+def list_saved_meals() -> dict:
+    """List the user's saved meals and their items."""
+    return tools.list_saved_meals(conn())
+
+
+@mcp.tool()
+def log_saved_meal(name: str, slot: str | None = None, scale: float = 1.0, local_date: str | None = None) -> dict:
+    """Log a saved meal as eaten (e.g. user says 'usual breakfast'). scale 0.5 = half. Only call when the user says they had it."""
+    return tools.log_saved_meal(conn(), name, slot, scale, local_date)
+
+
 if __name__ == "__main__":
     mcp.run()

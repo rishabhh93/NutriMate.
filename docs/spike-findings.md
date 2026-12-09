@@ -63,3 +63,13 @@ Gateway run with `TELEGRAM_ALLOWED_USERS` (rejects other users, answers the owne
 - One logging turn: about 11,100 input and 280 output tokens over 3 model calls.
 - One transient empty model reply on the free Gemini tier ("skip snacks today"); retries worked. Watch for rate-limit or empty-response errors in the logs.
 - Not yet exercised: the container build, the live gateway with `TELEGRAM_ALLOWED_USERS`, delivery of a scheduled reminder through the gateway, restart behaviour.
+
+---
+
+# Saved foods and meals (rehearsal results)
+
+- New tools: `save_food` (basis `estimate` | `label` | `recipe`), `save_meal`, `list_saved_meals`, `log_saved_meal`. 12 tools total.
+- An AI estimate is stored once as a food with source `user_estimate`, labelled `llm_estimate` in every meal and report, so the same dish gets the same numbers every time. Label and recipe foods are labelled `label` and `recipe`. Impossible values (negative, over 900 kcal per 100 g) are rejected; macro/calorie mismatches are saved with a warning.
+- Live rehearsal (Gemini 2.5 Flash): "palak paneer (150 g) and 2 roti" was logged and the model stated its approximation ("counted as 150 g paneer; spinach, cream and oil not included") after the SOUL.md rule against silently treating one dish as another. "Save this dinner as 'usual dinner'" stored it, and in a fresh session "I had my usual dinner today" logged it with identical numbers.
+- Found and fixed: a saved meal logged without a slot became an unslotted meal. The code now infers the slot from local time (04-11 breakfast, 11-15 lunch, 15-19 snack, otherwise dinner) when none is given.
+- Known limitation: one-shot `hermes -z` calls have no memory between them; the Telegram gateway keeps conversation history, so "save that" after a log will work there. Verify on the VPS.

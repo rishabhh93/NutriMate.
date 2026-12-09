@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from . import foods, meals, reminders, reports
+from . import foods, meals, reminders, reports, saved
 from .foods import UnknownUnit
 
 
@@ -26,14 +26,7 @@ def log_meal(conn: sqlite3.Connection, items: list[dict], slot: str | None = Non
                 "hint": "ask the user for the weight in grams or pick a known unit"}
     except KeyError as e:
         return {"error": f"unknown food id: {e}"}
-    return {
-        "meal_id": r["meal"]["id"], "duplicate": r["duplicate"], "slot": r["meal"]["slot"],
-        "local_date": r["meal"]["local_date"], "totals": r["totals"], "warnings": r["warnings"],
-        "items": [{"item_id": i["id"], "food": i["description_raw"], "grams": i["grams"],
-                   "kcal": i["kcal"], "protein_g": i["protein_g"], "carb_g": i["carb_g"],
-                   "fat_g": i["fat_g"], "basis": i["source_kind"], "assumption": i["assumptions"]}
-                  for i in r["items"]],
-    }
+    return log_meal_payload(r)
 
 
 def edit_meal_item(conn: sqlite3.Connection, item_id: int, quantity: float | None = None,
@@ -79,3 +72,51 @@ def skip_meal(conn: sqlite3.Connection, slot: str, local_date: str | None = None
         return reminders.skip_meal(conn, slot, local_date)
     except ValueError as e:
         return {"error": str(e)}
+
+
+def save_food(conn: sqlite3.Connection, name: str, kcal_per_100g: float, protein_per_100g: float,
+              carbs_per_100g: float, fat_per_100g: float, basis: str = "estimate", aliases: str = "",
+              serving_unit: str | None = None, serving_grams: float | None = None) -> dict:
+    """Save a food that search_foods could not find, so the same dish gets the same numbers next time."""
+    try:
+        return saved.save_food(conn, name=name, kcal_100g=kcal_per_100g, protein_100g=protein_per_100g,
+                               carb_100g=carbs_per_100g, fat_100g=fat_per_100g, basis=basis,
+                               aliases=aliases, serving_unit=serving_unit, serving_grams=serving_grams)
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+def save_meal(conn: sqlite3.Connection, name: str, items: list[dict], aliases: str = "") -> dict:
+    """Save a named meal ("usual breakfast") from items [{food_id, quantity, unit}]. Does not log it."""
+    try:
+        return saved.save_meal(conn, name, items, aliases)
+    except (ValueError, KeyError, UnknownUnit, sqlite3.IntegrityError) as e:
+        return {"error": f"could not save meal: {e}"}
+
+
+def list_saved_meals(conn: sqlite3.Connection) -> dict:
+    return {"saved_meals": saved.list_saved(conn)}
+
+
+def log_saved_meal(conn: sqlite3.Connection, name: str, slot: str | None = None, scale: float = 1.0,
+                   local_date: str | None = None) -> dict:
+    """Log a saved meal as eaten. Only call when the user says they had it."""
+    try:
+        r = saved.log_saved(conn, name, slot=slot, scale=scale, local_date=local_date)
+    except ValueError as e:
+        return {"error": str(e)}
+    if "error" in r:
+        return r
+    return {"saved_meal": r["saved_meal"], **log_meal_payload(r)}
+
+
+def log_meal_payload(r: dict) -> dict:
+    """Same JSON shape as tools.log_meal, from a meals.log_meal result."""
+    return {
+        "meal_id": r["meal"]["id"], "duplicate": r["duplicate"], "slot": r["meal"]["slot"],
+        "local_date": r["meal"]["local_date"], "totals": r["totals"], "warnings": r["warnings"],
+        "items": [{"item_id": i["id"], "food": i["description_raw"], "grams": i["grams"],
+                   "kcal": i["kcal"], "protein_g": i["protein_g"], "carb_g": i["carb_g"],
+                   "fat_g": i["fat_g"], "basis": i["source_kind"], "assumption": i["assumptions"]}
+                  for i in r["items"]],
+    }

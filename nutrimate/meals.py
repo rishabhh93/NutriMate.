@@ -25,6 +25,18 @@ def local_date_for(when_utc: datetime, tz: str = DEFAULT_TZ,
     return (local - timedelta(hours=day_start_hour)).date().isoformat()
 
 
+def infer_slot(when_utc: datetime, tz: str = DEFAULT_TZ) -> str:
+    """Best-guess meal slot from the local time, used only when the caller gives none."""
+    hour = when_utc.astimezone(ZoneInfo(tz)).hour
+    if 4 <= hour < 11:
+        return "breakfast"
+    if 11 <= hour < 15:
+        return "lunch"
+    if 15 <= hour < 19:
+        return "snack"
+    return "dinner"
+
+
 def _iso(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).isoformat()
 
@@ -41,6 +53,11 @@ def _log_change(conn, entity: str, entity_id: int, action: str, before, after) -
 def _compute_item(conn, food_id: int, quantity: float, unit: str) -> dict:
     food = foods.get_food(conn, food_id)
     grams, source_kind, assumption = foods.resolve_grams(conn, food_id, quantity, unit)
+    # Where the per-100 g values came from decides how the item is labelled in reports.
+    source_kind = {"label": "label", "user_estimate": "llm_estimate", "user": "recipe"}.get(
+        food["source"], source_kind)
+    if food["source"] == "user_estimate":
+        assumption = "; ".join(filter(None, [assumption, "estimated value, not from a food table"]))
     per100 = Nutrients(D(food["kcal_100g"]), D(food["protein_100g"]),
                        D(food["carb_100g"]), D(food["fat_100g"]))
     n = scale(per100, grams).rounded()
@@ -81,6 +98,7 @@ def log_meal(conn: sqlite3.Connection, *, items: list[dict], slot: str | None = 
     an identical meal was already logged (nothing new is written)."""
     when = eaten_at_utc or now_utc()
     local_date = local_date or local_date_for(when)
+    slot = slot or infer_slot(when)
     key = idempotency_key or _auto_key(local_date, slot, items)
 
     existing = conn.execute("SELECT id FROM meal WHERE idempotency_key = ?", (key,)).fetchone()

@@ -136,3 +136,11 @@ def test_range_summary_average_and_top_day(conn, food_ids):
     s = reports.range_summary(conn, "2026-12-01", "2026-12-03")
     assert s["days_logged"] == 2 and s["highest_calorie_day"] == "2026-12-02"
     assert approx(s["average_per_logged_day"]["kcal"], (118.8 + 356.4) / 2)
+
+
+def test_meal_without_a_slot_gets_one_from_the_time_of_day(conn, food_ids):
+    morning = datetime(2026, 12, 1, 3, 30, tzinfo=timezone.utc)          # 09:00 IST
+    evening = datetime(2026, 12, 1, 16, 0, tzinfo=timezone.utc)          # 21:30 IST
+    a = meals.log_meal(conn, items=[{"food_id": food_ids["egg"], "quantity": 1, "unit": "egg"}], eaten_at_utc=morning)
+    b = meals.log_meal(conn, items=[{"food_id": food_ids["egg"], "quantity": 1, "unit": "egg"}], eaten_at_utc=evening)
+    assert a["meal"]["slot"] == "breakfast" and b["meal"]["slot"] == "dinner"
