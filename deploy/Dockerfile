@@ -5,7 +5,8 @@ RUN python -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
 
 # Versions are pinned on purpose: hermes-agent 0.19.0 needs mcp 1.26.0 (mcp 2.x breaks FastMCP).
-RUN pip install "hermes-agent[telegram]==0.19.0" "mcp==1.26.0"
+# python-telegram-bot is what the Telegram adapter imports (hermes-agent has no "telegram" extra).
+RUN pip install "hermes-agent==0.19.0" "mcp==1.26.0" "python-telegram-bot[webhooks]==22.6"
 
 RUN useradd -m -u 1000 nutri && mkdir -p /data && chown nutri:nutri /data
 WORKDIR /app
