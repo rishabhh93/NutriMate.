@@ -30,3 +30,25 @@ One consequence to design for: a `no_agent` reminder is not part of the agent co
 3. A `no_agent` cron job delivering to Telegram, then a gateway restart, then no duplicate.
 4. Telegram session has no terminal/file/web tools and rejects other users.
 5. Whether memory and skill-writing can be disabled.
+
+---
+
+# Phase 0, part 2: live results (Hermes 0.19.0, Gemini 2.5 Flash via Google's OpenAI-compatible endpoint)
+
+## What worked end to end
+- **Our tools through MCP:** `hermes mcp test nutrimate` connected over stdio and discovered all 6 tools (`search_foods`, `log_meal`, `edit_meal_item`, `delete_meal_item`, `delete_meal`, `get_day_summary`). Needs `mcp==1.26.0` (mcp 2.x renamed `FastMCP` and breaks `nutrimate/mcp_server.py`).
+- **Real conversation:** `hermes -t nutrimate -z "For breakfast I had 3 eggs, 2 slices of brown bread and one cup of coffee. Log it as breakfast..."` called our tools and saved the meal. Stored rows matched hand arithmetic from the test food list exactly (3 eggs = 150 g = 214.5 kcal; 2 slices = 56 g = 138.32 kcal; coffee 200 g = 60 kcal; total 412.82 kcal). The model passed only food IDs, quantities and units, never calories.
+- **No-agent cron:** a `--no-agent --script` job ran once, wrote its output file, was removed after its single run, and a second `hermes cron tick` did not fire it again. Delivery to Telegram was requested with `--deliver telegram:<id>`; **delivery receipt still to be confirmed by the user** (the run log records the script output, not the Telegram result).
+- **`hermes send`** is documented (its `--help`) to deliver to Telegram with only a bot token, no gateway and no LLM. Not yet tested by us.
+- **"Empty stdout = silent"** for no-agent jobs: a reminder script can print nothing when the meal is already logged. This implements "don't ask about meals already logged" with no AI call.
+
+## Measurements
+- One logging turn (3 model calls, nutrimate toolset only): about **10,000 input and 300 output tokens**. That is the figure to use in the cost model. Nearly all of it is Hermes' system prompt and tool definitions, so the smaller the toolset, the cheaper each turn.
+
+## Problems found
+1. **Silent assumptions.** For "chicken curry with rice" (no rice quantity given), the model assumed 1 katori each and did not ask. The pitch wants a question when the information matters. Needs an explicit instruction (system prompt / SOUL.md): ask when a portion is missing for staple items or state each assumption in the reply.
+2. **Default toolsets include a terminal.** Always pass `-t nutrimate` (or set `disabled_toolsets`) and verify in the gateway that a Telegram session has no shell, file or web tools.
+3. **`mcp` is not installed by default** and must be pinned to the version Hermes expects.
+
+## Still to verify
+Gateway run with `TELEGRAM_ALLOWED_USERS` (rejects other users, answers the owner), restart behaviour of a recurring daily job with downtime, whether memory and skill-writing can be turned off, and a Docker image build for the VPS.

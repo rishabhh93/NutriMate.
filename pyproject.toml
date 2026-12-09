@@ -7,6 +7,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+agent = ["mcp==1.26.0"]  # same pin Hermes 0.19.0 uses; mcp 2.x renamed FastMCP
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
