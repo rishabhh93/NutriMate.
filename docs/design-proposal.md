@@ -60,8 +60,7 @@ The pitch is already disciplined. The strongest points are "LLM interprets, code
 │                               └─ report/summary renderer (templates, no LLM)       │
 │                                       │                                            │
 │                              SQLite (WAL) on a bind-mounted volume: ./data         │
-│  host cron: nightly  sqlite3 .backup → age encrypt → restic → off-site (Backblaze B2)│
-│  heartbeat: ping healthchecks.io after each successful backup and every few minutes │
+│  heartbeat: ping healthchecks.io every few minutes (alerts you if the bot goes silent)│
 └────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -73,7 +72,7 @@ The pitch is already disciplined. The strongest points are "LLM interprets, code
 | Hermes cron | Triggers reminder checks (see Decision D1). | Depends on D1. |
 | `nutrimate-tools` | **All logic and data.** Independent Python package with its own tests. Hermes sees it only as a set of tools. | No |
 | SQLite | Single file. Source of truth. | No |
-| Backups and heartbeat | Safety net. | No |
+| Heartbeat | Tells you if the bot silently stops. | No |
 
 **Key principle:** `nutrimate-tools` is a normal Python library with an MCP wrapper about 50 lines thick. It is unit-testable with no Hermes, no Telegram and no LLM. That is where your reliability comes from.
 
@@ -110,7 +109,7 @@ Honest answer: for this product a plain Python app would also work. Telegram lib
 | Deployment | **Docker Compose**, one VPS | Reproducible, easy redeploy. | systemd + venv | Compose is justified: pinned versions, restart policy, easy rollback. |
 | Logs | JSON logs to stdout, Docker log rotation | Basic debuggability. | ELK/Loki | No. `docker logs` plus `grep` is enough. |
 | Monitoring | Container healthcheck + dead-man's-switch ping (healthchecks.io free tier) | Know when it is silently dead. | Prometheus/Grafana | No. |
-| Backups | `sqlite3 .backup` → `age` → `restic` → B2 | Off-VPS, encrypted, versioned. | Litestream | Litestream is a good upgrade later. A nightly snapshot is enough for a food diary. |
+| Backups | **None (your decision)**: this is a one-person mini project | n/a | Nightly `sqlite3 .backup` copy | Left out by choice. The cost is that a lost or wiped VPS means a lost food history. It can be added later in about 10 lines. |
 
 ---
 
@@ -199,7 +198,7 @@ change_log(id PK, ts_utc, entity, entity_id, action, before_json, after_json)
 | Choose the right food from 5–8 candidates | **All arithmetic and unit conversion** |
 | Decide whether to ask a clarifying question and word it | Totals, averages, rankings, targets, remaining |
 | Turn "what was my average protein this week?" into a tool call | **Daily and weekly report text** (templated) |
-| Conversational phrasing, understanding "same as yesterday" | Validation, sanity checks, change log, export, backups |
+| Conversational phrasing, understanding "same as yesterday" | Validation, sanity checks, change log, export |
 
 ### F.2 Tool surface (what Hermes can call)
 `search_foods` · `log_meal` · `edit_meal_item` · `delete_meal` / `delete_meal_item` · `get_meals(date|range)` · `get_summary(range)` · `reminder_status` / `mark_skipped` / `snooze` · `save_food` / `save_recipe` · `get_saved_meals` · `set_target` / `set_reminder_time`.
@@ -234,8 +233,8 @@ Short rolling chat context only (Hermes sessions). **No long-term LLM memory for
 - **Persistent data:** bind mount `./data` (SQLite file, Hermes state). Use SQLite WAL mode and a single writer process.
 - **Secrets:** `.env` on the VPS (`chmod 600`, never in git), containing the Telegram bot token, Anthropic key and allowed Telegram user ID. Use a dedicated Anthropic key with a **monthly spend limit** set in the console.
 - **Hardening:** SSH keys only, `ufw` allowing only SSH, `fail2ban`, unattended security updates, non-root container user. **Disable or sandbox Hermes' terminal/file/web tools** so the agent can only call the NutriMate tools and send messages. A Telegram-reachable agent with shell access on your personal VPS is the largest real risk in this design. Pin the Hermes version (never `latest`) and review upgrades before applying them.
-- **Deploy from the Mac:** `make deploy` → `ssh vps 'cd nutrimate && git pull && docker compose up -d --build'`. Rollback is `git checkout <tag>` plus the same command. SQL migrations run on start and take a backup first.
-- **Backups:** nightly `sqlite3 data/nutrimate.db ".backup"` → `age` encryption → `restic` to Backblaze B2 (14 daily + 8 weekly retained). A backup on the same VPS is not a backup. **Test a restore once before relying on it, and again quarterly.**
+- **Deploy from the Mac:** `make deploy` → `ssh vps 'cd nutrimate && git pull && docker compose up -d --build'`. Rollback is `git checkout <tag>` plus the same command. SQL migrations run on start.
+- **Backups:** none, by your decision (single-user mini project). The database is one file in `./data` on the VPS. If you ever want a safety net, the cheapest one is a periodic `sqlite3 .backup` copy to your Mac. The CSV export command also works as a manual backup.
 - **Monitoring:** Docker healthcheck, JSON logs with rotation, and a dead-man's-switch ping that alerts you if it stops arriving, which catches "VPS up, bot silently dead". Daily log line with token and cost counters.
 - **Restart recovery:** reminder state is in the database. After a restart, a reconciler sends any slot that is overdue but still inside a grace window (e.g. 2 h) and marks older ones `expired`. Never silently re-ask for a meal already logged.
 
@@ -249,7 +248,7 @@ Short rolling chat context only (Hermes sessions). **No long-term LLM memory for
 | **1. Domain core** (no LLM) | Schema, food import, unit table, calculator, search | `pytest` suite and a CLI | 30 hand-computed meals match within ±2%. Sanity check catches bad data. Import is repeatable. |
 | **2. Conversational logging** | Tools on MCP, Hermes on your Mac, dev Telegram bot | Scripted conversation tests | ~50-phrase eval set (English, Hinglish, Indian meals). Correct item/ID selection ≥ 90%. Edit/delete/duplicate flows work. |
 | **3. Reminders + summaries** | Slots, follow-ups, "already logged" skip, daily and weekly report | Clock-injected tests | Kill the process mid-day and restart: no duplicates, no lost reminders. Report totals equal `SUM()`. |
-| **4. Deploy** | Compose on VPS, hardening, backups, heartbeat | Live bot on the VPS | Restore drill passes. VPS reboot test passes. 7-day dogfooding with notes. |
+| **4. Deploy** | Compose on VPS, hardening, heartbeat | Live bot on the VPS | VPS reboot test passes. 7-day dogfooding with notes. |
 | **5. History + saved items** | Range queries, "usual shake", "same as yesterday", recipes | Query evals | Answers match direct SQL for every pitch example question. |
 | **6. Enhancements** | Voice (local Whisper), nicer insights | Voice-note test set | Only after 2+ stable weeks of MVP use. |
 
@@ -257,7 +256,7 @@ Short rolling chat context only (Hermes sessions). **No long-term LLM memory for
 
 ## I. Cost estimate (monthly)
 
-**Fixed:** VPS already owned (your existing Hostinger cost, not counted). Domain: ₹0 (none needed). Backup storage: ₹0 (B2 free tier is ample for a SQLite file). Heartbeat monitor: ₹0 (free tier). **Total new fixed cost: about ₹0.**
+**Fixed:** VPS already owned (your existing Hostinger cost, not counted). Domain: ₹0 (none needed). Heartbeat monitor: ₹0 (free tier). **Total new fixed cost: about ₹0.**
 
 **Usage-based assumptions:** about 15 messages/day from you, each causing about 3 model calls (parse, tool, reply), plus 5 reminders/summaries ≈ **50 calls/day ≈ 1,500/month**. Hermes' system prompt and tool definitions make each call large, so I assumed **~10k input + ~300 output tokens per call**: **15M input and 0.45M output tokens per month**. Exchange rate ₹88/$.
 
@@ -287,7 +286,7 @@ Short rolling chat context only (Hermes sessions). **No long-term LLM memory for
 | Duplicate entries from retries or double sends | Idempotency key, duplicate-window warning, `UNIQUE(local_date, slot)` for reminders. |
 | Anthropic/Telegram outage | No partial writes. Retry with backoff. Reminder marked sent only after success. |
 | Cost overrun | Spend cap, token logging, cheap default model. |
-| Data loss | Off-site encrypted backups and a tested restore. |
+| Data loss (accepted risk) | No backups by choice. Use the CSV export occasionally if you want a copy. |
 | Dataset licence or quality issues (IFCT/INDB) | Confirm licences in Phase 1. Keep `source` and `dataset_version` on every row. |
 | Over-engineering creep | Phases 6+ locked until the MVP has run reliably for 2+ weeks. |
 
@@ -299,7 +298,6 @@ Short rolling chat context only (Hermes sessions). **No long-term LLM memory for
 3. Your daily targets (or "set later") and your preferred day-start hour.
 4. Do you write Hinglish or Hindi? Will voice notes be in Hindi?
 5. OK with Haiku as default and food text going to Anthropic?
-6. Backblaze B2 for off-site backups, or another place you already use (Google Drive, S3)?
 
 ## Sources
 - [Hermes Agent, official site](https://hermes-agent.nousresearch.com/) and [docs](https://hermes-agent.nousresearch.com/docs): capability summary only, via search results. Docs host was not reachable for direct reading.
