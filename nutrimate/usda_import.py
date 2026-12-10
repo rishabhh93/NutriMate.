@@ -24,9 +24,10 @@ NUTRIENTS = {"1008": "kcal", "1003": "protein", "1005": "carb", "1004": "fat"}
 # Plain foods most people log, as exact (comma-containing) USDA description starts.
 STARTER_FOODS = [
     "egg, whole, cooked, hard-boiled", "egg, whole, cooked, scrambled", "egg, whole, cooked, fried",
-    "egg, white, cooked", "milk, whole, 3.25", "milk, lowfat, fluid, 1%", "bananas, raw",
+    "egg, white, raw, fresh",  # SR Legacy has no cooked egg white; per-100 g values are close
+    "milk, whole, 3.25", "milk, lowfat, fluid, 1%", "bananas, raw",
     "chicken, broilers or fryers, breast, meat only, cooked, roasted",
-    "chicken, broilers or fryers, breast, meat only, raw", "apples, raw, with skin",
+    "chicken, broiler or fryers, breast, skinless, boneless, meat only, raw", "apples, raw, with skin",
     "oranges, raw, all commercial varieties", "oil, olive, salad or cooking", "butter, salted",
     "yogurt, plain, whole milk", "cheese, cottage, lowfat, 2% milkfat", "nuts, almonds,",
     "peanut butter, smooth style, with salt",

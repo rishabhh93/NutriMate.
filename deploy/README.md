@@ -1,8 +1,8 @@
 # Deploying the NutriMate prototype to the VPS
 
 Runs one container: the Hermes gateway (Telegram bot) plus our nutrition tools and a reminder job.
-Data (the SQLite file and Hermes state) is kept in `./data`. The food list is a **TEST-ONLY demo
-list**: calorie numbers are not real nutrition data yet.
+Data (the SQLite file and Hermes state) is kept in `./data`. Foods come from INDB, a USDA starter list and
+your own estimates, imported into `./data` (never into git).
 
 ## One-time setup (on the VPS)
 
@@ -26,7 +26,15 @@ list**: calorie numbers are not real nutrition data yet.
 6. In Telegram, message `@my_nutrimate_bot`: "3 eggs, 2 slices of brown bread and a coffee for breakfast".
 
 ## Daily use / maintenance
-- Update: `git pull && docker compose -f deploy/docker-compose.yml up -d --build`
+- Update: `git pull && docker compose -f deploy/docker-compose.yml up -d --build`, then check it:
+  ```bash
+  sh deploy/smoke.sh
+  ```
+  Every line should say PASS and it ends with `ALL GOOD`. A FAIL line says what to do.
+- After an update that changes the USDA starter list, add the new foods (safe to re-run):
+  ```bash
+  docker compose -f deploy/docker-compose.yml exec nutrimate python -m nutrimate.usda_import /data/usda --starter
+  ```
 - Logs: `docker compose -f deploy/docker-compose.yml logs --tail 100`
 - Stop: `docker compose -f deploy/docker-compose.yml down` (the bot just goes quiet; data stays in `./data`)
 - Change the AI model: edit `model:` in `deploy/hermes/config.yaml`, rebuild. No code change needed.

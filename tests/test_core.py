@@ -150,3 +150,42 @@ def test_search_handles_plural_words(conn):
     foods.add_food(conn, name="Egg, boiled", kcal_100g=155, protein_100g=12.6, carb_100g=1.1,
                    fat_100g=10.6, source="usda")
     assert foods.search(conn, "eggs")[0]["name"] == "Egg, boiled"
+
+
+@pytest.mark.parametrize("hhmm,slot", [
+    ("03:59", "dinner"), ("04:00", "breakfast"), ("10:59", "breakfast"), ("11:00", "lunch"),
+    ("15:59", "lunch"), ("16:00", "snack"), ("19:59", "snack"), ("20:00", "dinner"), ("23:59", "dinner"),
+])
+def test_infer_slot_boundaries_ist(hhmm, slot):
+    from datetime import timedelta
+    h, m = map(int, hhmm.split(":"))
+    ist = timezone(timedelta(hours=5, minutes=30))
+    assert meals.infer_slot(datetime(2026, 12, 1, h, m, tzinfo=ist).astimezone(timezone.utc)) == slot
+
+
+@pytest.mark.parametrize("hhmm,day", [("03:59", "2026-11-30"), ("04:00", "2026-12-01"), ("23:59", "2026-12-01")])
+def test_day_starts_at_four_am_ist(hhmm, day):
+    from datetime import timedelta
+    h, m = map(int, hhmm.split(":"))
+    ist = timezone(timedelta(hours=5, minutes=30))
+    assert meals.local_date_for(datetime(2026, 12, 1, h, m, tzinfo=ist).astimezone(timezone.utc)) == day
+
+
+def test_daily_summary_with_target_shows_remaining(conn, food_ids):
+    conn.execute("INSERT INTO target(effective_from, kcal, protein_g, carb_g, fat_g) "
+                 "VALUES ('2026-01-01', 2000, 120, 200, 60)"); conn.commit()
+    meals.log_meal(conn, items=[{"food_id": food_ids["roti"], "quantity": 2, "unit": "roti"}],
+                   slot="lunch", local_date="2026-12-01")
+    target = dict(conn.execute("SELECT * FROM target").fetchone())
+    text = reports.render_daily(conn, "2026-12-01", target)
+    assert "Remaining: 1762 kcal" in text and "Not logged: snack, dinner" in text
+    assert "breakfast" not in text                     # breakfast is no longer asked
+
+
+def test_logged_reply_mentions_assumptions_and_warnings(conn, food_ids):
+    from nutrimate import tools
+    out = tools.log_meal(conn, [{"food_id": food_ids["bad"], "quantity": 100, "unit": "g"},
+                                {"food_id": food_ids["egg"], "quantity": 1, "unit": "egg"}],
+                         slot="snack", local_date="2026-12-01")
+    text = out["reply_text"]
+    assert "Snack logged:" in text and "Assumed: 1 egg = 50 g" in text and "⚠️" in text
