@@ -88,28 +88,31 @@ def test_everyday_words_find_the_plain_food_in_the_top_three(real, query, expect
     assert any(n.startswith(expected) for n in top(real, query, 3)), top(real, query, 3)
 
 
-# Known gaps found by these tests (Dec 2026). Each must be fixed in its own PR; strict xfail
-# turns red the moment it starts passing, so the marker gets removed with the fix.
-@pytest.mark.xfail(strict=True, reason="plain boiled rice ranks below rice dishes")
-def test_rice_finds_plain_boiled_rice_first(real):
-    assert top(real, "rice", 1)[0].startswith("boiled rice")
+# Gaps found by these tests (Dec 2026), fixed with foods.STAPLES.
+def test_rice_finds_own_estimate_or_plain_boiled_rice_first(real):
+    names = top(real, "rice", 2)
+    assert names[0].startswith(("boiled rice", "cooked rice")) and any(n.startswith("boiled rice") for n in names)
 
 
-@pytest.mark.xfail(strict=True, reason="hot tea ranks below iced tea")
+def test_chawal_finds_plain_boiled_rice_first(real):
+    assert top(real, "chawal", 1)[0].startswith("boiled rice")
+
+
 def test_tea_finds_hot_tea_first(real):
     assert top(real, "tea", 1)[0].startswith("hot tea")
+    assert top(real, "chai", 1)[0].startswith("hot tea")
 
 
-@pytest.mark.xfail(strict=True, reason="'Coffee drops' (a sweet) ranks above coffee drinks")
-def test_coffee_finds_a_coffee_drink_first(real):
-    assert "drops" not in top(real, "coffee", 1)[0]
+def test_coffee_finds_milk_coffee_first(real):
+    assert top(real, "coffee", 1)[0] == "instant coffee"
 
 
-@pytest.mark.xfail(strict=True, reason="no plain curd/dahi: INDB has only curd dishes, USDA yogurt has no curd alias")
-def test_curd_finds_plain_curd(real):
-    assert any(n.startswith(("yogurt, plain", "curd (")) or n == "curd" for n in top(real, "curd", 3))
+def test_curd_and_dahi_find_plain_yogurt(real):
+    for q in ("curd", "dahi"):
+        assert top(real, q, 1)[0] == "yogurt, plain, whole milk", q
 
 
-@pytest.mark.xfail(strict=True, reason="no plain paneer in INDB or the USDA starter list")
 def test_paneer_finds_plain_paneer(real):
-    assert top(real, "paneer", 1)[0] in ("paneer", "paneer (cottage cheese)")
+    if not real.execute("SELECT 1 FROM food WHERE lower(name) IN ('paneer', 'paneer (100 g)')").fetchone():
+        pytest.skip("no plain paneer row (add it to my_estimates.csv)")
+    assert top(real, "paneer", 1)[0] in ("paneer", "paneer (100 g)")

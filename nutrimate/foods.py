@@ -62,13 +62,32 @@ def units_for(conn: sqlite3.Connection, food_id: int) -> dict[str, float]:
     return {r["unit_name"]: r["grams"] for r in rows}
 
 
+# Plain words that should find the plain food before dishes that contain the word
+# (names only, matched exactly; a name missing from the database is skipped).
+STAPLES: dict[str, list[str]] = {
+    "rice": ["boiled rice (uble chawal)"], "chawal": ["boiled rice (uble chawal)"],
+    "tea": ["hot tea (garam chai)"], "chai": ["hot tea (garam chai)"],
+    "coffee": ["instant coffee"],
+    "curd": ["yogurt, plain, whole milk"], "dahi": ["yogurt, plain, whole milk"],
+    "yogurt": ["yogurt, plain, whole milk"],
+    "paneer": ["paneer", "paneer (100 g)"],
+}
+
+
+def _whole_word(name: str, aliases: str, phrase: str) -> bool:
+    text = " " + re.sub(r"[/(),]", " ", name.lower()) + " " + (aliases or "").lower() + " "
+    return f" {phrase} " in re.sub(r"\s+", " ", text)
+
+
 def search(conn: sqlite3.Connection, query: str, limit: int = 8) -> list[dict]:
-    """Full-text search over names and aliases. The caller (LLM) picks one id."""
+    """Full-text search over names and aliases. The caller (LLM) picks one id.
+    Order: exact name, the user's own estimates, staple foods (STAPLES), then the rest."""
     tokens = re.findall(r"[a-z0-9]+", query.lower())
     # "eggs" -> "egg", "bananas" -> "banana": names are stored in the singular
     tokens = [t[:-1] if len(t) > 3 and t.endswith("s") and not t.endswith("ss") else t for t in tokens]
     if not tokens:
         return []
+    phrase = " ".join(tokens)
     match = " OR ".join(f'"{t}"*' for t in tokens)
     rows = conn.execute(
         """SELECT f.* FROM food_fts JOIN food f ON f.id = food_fts.rowid
@@ -76,18 +95,33 @@ def search(conn: sqlite3.Connection, query: str, limit: int = 8) -> list[dict]:
                     (instr(' ' || replace(replace(replace(replace(lower(f.name),'/',' '),'(',' '),')',' '),',',' ') || ' ' || lower(f.aliases) || ' ',
                            ' ' || ? || ' ') > 0) DESC,
                     (f.source != 'indb') DESC, bm25(food_fts), length(f.name) LIMIT ?""",
-        (match, " ".join(tokens), " ".join(tokens), limit),
+        (match, phrase, phrase, limit),
     ).fetchall()
-    return [
-        {
-            "id": r["id"], "name": r["name"], "source": r["source"],
-            "state_note": r["state_note"],
-            "per_100g": {"kcal": r["kcal_100g"], "protein_g": r["protein_100g"],
-                         "carb_g": r["carb_100g"], "fat_g": r["fat_100g"]},
-            "units": units_for(conn, r["id"]),
-        }
-        for r in rows
-    ]
+    staples = []
+    for name in STAPLES.get(phrase, []):
+        r = conn.execute("SELECT * FROM food WHERE lower(trim(name)) = ?", (name,)).fetchone()
+        if r is not None:
+            staples.append(r)
+    if staples:
+        exact = [r for r in rows if r["name"].lower().strip() == phrase]
+        own = [r for r in rows if r["source"] == "chatgpt_est" and _whole_word(r["name"], r["aliases"], phrase)]
+        merged, seen = [], set()
+        for r in exact + own + staples + list(rows):
+            if r["id"] not in seen:
+                seen.add(r["id"])
+                merged.append(r)
+        rows = merged[:limit]
+    return [_row(conn, r) for r in rows]
+
+
+def _row(conn: sqlite3.Connection, r) -> dict:
+    return {
+        "id": r["id"], "name": r["name"], "source": r["source"],
+        "state_note": r["state_note"],
+        "per_100g": {"kcal": r["kcal_100g"], "protein_g": r["protein_100g"],
+                     "carb_g": r["carb_100g"], "fat_g": r["fat_100g"]},
+        "units": units_for(conn, r["id"]),
+    }
 
 
 def resolve_grams(conn: sqlite3.Connection, food_id: int, quantity: float, unit: str):

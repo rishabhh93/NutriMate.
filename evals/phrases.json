@@ -16,5 +16,7 @@
   {"name": "delete an item", "say": ["2 eggs and a banana", "remove the banana, I didn't eat it"], "expect": {"foods": ["egg"], "no_foods": ["banana"]}},
   {"name": "save and reuse", "say": ["2 eggs and a cup of milk", "save this as usual breakfast", "I had my usual breakfast"], "expect": {"saved": "usual breakfast"}},
   {"name": "unknown food is not invented", "say": ["1 bowl of zorbleberry stew"], "expect": {"rows": 0, "or_saved_estimate": true}},
+  {"name": "chai and dahi", "say": ["a cup of chai and 1 katori dahi"], "expect": {"foods": ["tea", "yogurt"], "no_foods": ["iced", "dip", "vada"]}},
+  {"name": "plain coffee", "say": ["had a coffee"], "expect": {"foods": ["instant coffee"], "no_foods": ["drops"]}},
   {"name": "greeting", "say": ["hi"], "expect": {"rows": 0, "reply_has": ["Rishabh"]}}
 ]
