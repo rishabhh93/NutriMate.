@@ -26,3 +26,12 @@ def test_day_summary_reads_back_what_was_logged(conn, food_ids):
                    slot="lunch", local_date="2026-12-01")
     s = tools.get_day_summary(conn, "2026-12-01")
     assert s["totals"]["kcal"] == 237.6 and "lunch" in s["by_slot"]
+
+
+def test_log_meal_returns_ready_made_friendly_reply(conn, food_ids):
+    r = tools.log_meal(conn, [{"food_id": food_ids["egg"], "quantity": 2, "unit": "egg"}], slot="dinner")
+    text = r["reply_text"]
+    assert "Rishabh" in text and "Dinner logged:" in text
+    assert f"{r['totals']['kcal']:.0f} kcal" in text           # numbers come from the calculation
+    dup = tools.log_meal(conn, [{"food_id": food_ids["egg"], "quantity": 2, "unit": "egg"}], slot="dinner")
+    assert dup["duplicate"] and "Already have that one" in dup["reply_text"]
