@@ -30,9 +30,9 @@ def infer_slot(when_utc: datetime, tz: str = DEFAULT_TZ) -> str:
     hour = when_utc.astimezone(ZoneInfo(tz)).hour
     if 4 <= hour < 11:
         return "breakfast"
-    if 11 <= hour < 15:
+    if 11 <= hour < 16:
         return "lunch"
-    if 15 <= hour < 19:
+    if 16 <= hour < 20:
         return "snack"
     return "dinner"
 

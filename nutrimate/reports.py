@@ -68,8 +68,9 @@ def render_daily(conn: sqlite3.Connection, local_date: str, target: dict | None 
     if target:
         lines.append(f"Remaining: {target['kcal'] - tot['kcal']:.0f} kcal · "
                      f"protein {target['protein_g'] - tot['protein_g']:.0f} g")
-    missing = [s for s in ("breakfast", "lunch", "snack", "dinner")
-               if s not in t["by_slot"] and s not in t["skipped_slots"]]
+    asked = [r[0] for r in conn.execute(
+        "SELECT name FROM reminder_slot WHERE enabled = 1 AND name != 'summary' ORDER BY local_time")]
+    missing = [s for s in asked if s not in t["by_slot"] and s not in t["skipped_slots"]]
     if missing:
         lines.append("Not logged: " + ", ".join(missing) + " (the mystery meals 🤷)")
     if t["estimated_kcal_share"]:

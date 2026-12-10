@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from . import reports
-from .meals import DEFAULT_TZ, local_date_for
+from .meals import DEFAULT_DAY_START_HOUR, DEFAULT_TZ, local_date_for
 
 CATCHUP = timedelta(hours=2)     # a reminder later than this after its time is dropped
 FOLLOWUP_CATCHUP = timedelta(hours=1)   # a follow-up later than this after it was due is dropped
@@ -75,6 +75,8 @@ def due_messages(conn: sqlite3.Connection, now_utc: datetime, tz: str = DEFAULT_
     for s in slots:
         hh, mm = map(int, s["local_time"].split(":"))
         scheduled = datetime(today.year, today.month, today.day, hh, mm, tzinfo=zone)
+        if (hh, mm) < (DEFAULT_DAY_START_HOUR, 0):
+            scheduled += timedelta(days=1)   # e.g. a 00:00 summary: just after midnight, same 'day'
         if now_local < scheduled:
             continue
         name = s["name"]

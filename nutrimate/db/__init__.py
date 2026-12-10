@@ -8,6 +8,7 @@ MIGRATIONS = [
     (1, "schema.sql"),
     (2, "002_reminders.sql"),
     (3, "003_saved.sql"),
+    (4, "004_new_schedule.sql"),
 ]
 
 
