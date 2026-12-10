@@ -107,16 +107,17 @@ def main():
                "PYTHONPATH": str(ROOT), "GEMINI_API_KEY": os.environ.get("GEMINI_API_KEY", "x")}
         for case in cases:
             reset(dbp, case.get("setup", {}))
-            reply = ""
+            reply, replies = "", []
             for i, msg in enumerate(case["say"]):
                 # later messages continue the same conversation, like a Telegram chat does
                 cmd = [a.hermes, "-z", msg] + (["--continue"] if i else [])
                 reply = subprocess.run(cmd, env=env, capture_output=True,
                                        text=True, timeout=240).stdout.strip()
+                replies.append(reply)
             bad, names, total = check(dbp, case["expect"], reply)
             passed += not bad
             print(f"{'PASS' if not bad else 'FAIL'}  {case['name']}: {total:.0f} kcal; {names or 'no items'}"
-                  + ("" if not bad else f"\n      {'; '.join(bad)}\n      reply: {reply[:220]!r}"), flush=True)
+                  + ("" if not bad else f"\n      {'; '.join(bad)}" + "".join(f"\n      reply {n + 1}: {r[:220]!r}" for n, r in enumerate(replies))), flush=True)
     print(f"\n{passed}/{len(cases)} passed")
     sys.exit(0 if passed == len(cases) else 1)
 

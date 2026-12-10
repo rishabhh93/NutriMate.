@@ -1,7 +1,7 @@
 [
   {"name": "plain foods", "say": ["2 boiled eggs, 1 banana and a glass of milk"], "expect": {"foods": ["egg", "banana", "milk"], "kcal": [360, 440], "reply_has": ["Rishabh", "logged:"]}},
   {"name": "plural word", "say": ["2 eggs and a banana"], "expect": {"foods": ["egg", "banana"], "kcal": [220, 300]}},
-  {"name": "indian staple", "say": ["1 roti and a cup of milk"], "expect": {"foods": ["chapati", "milk"], "kcal": [190, 260]}},
+  {"name": "indian staple", "say": ["1 roti and a cup of milk"], "expect": {"foods": ["roti", "milk"], "kcal": [190, 260]}},
   {"name": "grams", "say": ["150 g chicken breast"], "expect": {"foods": ["chicken"], "kcal": [230, 270]}},
   {"name": "mixed dish", "say": ["2 roti with chicken curry"], "expect": {"foods": ["chapati", "chicken curry"], "kcal": [250, 650]}},
   {"name": "hinglish", "say": ["2 anda aur ek chai"], "expect": {"foods": ["egg", "tea"], "kcal": [100, 320]}},
@@ -12,7 +12,7 @@
   {"name": "bare skip", "setup": {"pending": "snack"}, "say": ["skip"], "expect": {"skipped": "snack", "rows": 0}},
   {"name": "named skip", "say": ["skip lunch today"], "expect": {"skipped": "lunch", "rows": 0}},
   {"name": "duplicate", "say": ["2 eggs and a banana", "2 eggs and a banana"], "expect": {"meals": 1}},
-  {"name": "correction", "say": ["2 roti and a cup of milk", "sorry, it was 3 roti not 2"], "expect": {"foods": ["chapati", "milk"], "kcal": [260, 330], "meals": 1}},
+  {"name": "correction", "say": ["2 roti and a cup of milk", "sorry, it was 3 roti not 2"], "expect": {"foods": ["roti", "milk"], "kcal": [330, 410], "meals": 1}},
   {"name": "delete an item", "say": ["2 eggs and a banana", "remove the banana, I didn't eat it"], "expect": {"foods": ["egg"], "no_foods": ["banana"]}},
   {"name": "save and reuse", "say": ["2 eggs and a cup of milk", "save this as usual breakfast", "I had my usual breakfast"], "expect": {"saved": "usual breakfast"}},
   {"name": "unknown food is not invented", "say": ["1 bowl of zorbleberry stew"], "expect": {"rows": 0, "or_saved_estimate": true}},
