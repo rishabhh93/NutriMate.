@@ -65,6 +65,8 @@ def units_for(conn: sqlite3.Connection, food_id: int) -> dict[str, float]:
 def search(conn: sqlite3.Connection, query: str, limit: int = 8) -> list[dict]:
     """Full-text search over names and aliases. The caller (LLM) picks one id."""
     tokens = re.findall(r"[a-z0-9]+", query.lower())
+    # "eggs" -> "egg", "bananas" -> "banana": names are stored in the singular
+    tokens = [t[:-1] if len(t) > 3 and t.endswith("s") and not t.endswith("ss") else t for t in tokens]
     if not tokens:
         return []
     match = " OR ".join(f'"{t}"*' for t in tokens)

@@ -5,7 +5,7 @@ on your own computer (fdc.nal.usda.gov/download-datasets), unzip, and copy the f
 VPS data/ directory. Needs food.csv, food_nutrient.csv in that folder; food_portion.csv and measure_unit.csv (if
 present) supply portion sizes such as 'large' egg = 50 g.
 
-Importing everything floods search with ~7,000 rows, so pass --only with comma-separated words:
+Use --starter for a ready-made list of common plain foods. Importing everything floods search with ~7,000 rows, so pass --only with comma-separated words:
   python -m nutrimate.usda_import /data/usda --only "egg,milk,banana,chicken breast"
 Only foods whose description contains one of the words are imported (source 'usda').
 Nutrient ids: 1008 energy kcal, 1003 protein, 1005 carbohydrate, 1004 total fat (per 100 g).
@@ -19,6 +19,19 @@ import sys
 from . import db, foods
 
 NUTRIENTS = {"1008": "kcal", "1003": "protein", "1005": "carb", "1004": "fat"}
+
+
+# Plain foods most people log, as exact (comma-containing) USDA description starts.
+STARTER_FOODS = [
+    "egg, whole, cooked, hard-boiled", "egg, whole, cooked, scrambled", "egg, whole, cooked, fried",
+    "egg, white, cooked", "milk, whole, 3.25", "milk, lowfat, fluid, 1%", "bananas, raw",
+    "chicken, broilers or fryers, breast, meat only, cooked, roasted",
+    "chicken, broilers or fryers, breast, meat only, raw", "apples, raw, with skin",
+    "oranges, raw, all commercial varieties", "oil, olive, salad or cooking", "butter, salted",
+    "yogurt, plain, whole milk", "cheese, cottage, lowfat, 2% milkfat", "nuts, almonds,",
+    "peanut butter, smooth style, with salt",
+    "cereals, oats, regular and quick, not fortified, dry",
+]
 
 
 def _alias(name: str) -> str:
@@ -92,9 +105,12 @@ def import_usda(conn, folder: str, only: list[str]) -> dict:
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    only = args[args.index("--only") + 1].split(",") if "--only" in args else []
+    if "--starter" in args:
+        only = STARTER_FOODS
+    else:
+        only = args[args.index("--only") + 1].split(",") if "--only" in args else []
     if not args or not only:
-        sys.exit("usage: python -m nutrimate.usda_import FOLDER --only 'egg,milk'")
+        sys.exit("usage: python -m nutrimate.usda_import FOLDER (--starter | --only 'egg,milk')")
     c = db.connect(os.environ.get("NUTRIMATE_DB", "/data/nutrimate.db"))
     db.migrate(c)
     print(import_usda(c, args[0], only))
