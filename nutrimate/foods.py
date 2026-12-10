@@ -71,7 +71,7 @@ def search(conn: sqlite3.Connection, query: str, limit: int = 8) -> list[dict]:
     rows = conn.execute(
         """SELECT f.* FROM food_fts JOIN food f ON f.id = food_fts.rowid
            WHERE food_fts MATCH ? ORDER BY (lower(trim(f.name)) = ?) DESC,
-                    (instr(' ' || replace(replace(replace(lower(f.name),'/',' '),'(',' '),')',' ') || ' ' || lower(f.aliases) || ' ',
+                    (instr(' ' || replace(replace(replace(replace(lower(f.name),'/',' '),'(',' '),')',' '),',',' ') || ' ' || lower(f.aliases) || ' ',
                            ' ' || ? || ' ') > 0) DESC,
                     (f.source != 'indb') DESC, bm25(food_fts), length(f.name) LIMIT ?""",
         (match, " ".join(tokens), " ".join(tokens), limit),
