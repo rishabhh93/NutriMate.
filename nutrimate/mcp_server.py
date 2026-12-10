@@ -1,8 +1,7 @@
 """MCP (stdio) server exposing the NutriMate tools to an agent such as Hermes.
 
 Run:  NUTRIMATE_DB=/path/to/nutrimate.db python -m nutrimate.mcp_server
-Needs the `mcp` package (pip install mcp). Set NUTRIMATE_SEED_TEST=1 to load the
-TEST-ONLY food list into an empty database.
+Needs the `mcp` package (pip install mcp)..
 """
 from __future__ import annotations
 
@@ -10,7 +9,7 @@ import os
 
 from mcp.server.fastmcp import FastMCP
 
-from . import db, seed_test, tools
+from . import db, tools
 
 mcp = FastMCP("nutrimate")
 _conn = None
@@ -21,8 +20,6 @@ def conn():
     if _conn is None:
         _conn = db.connect(os.environ.get("NUTRIMATE_DB", "nutrimate.db"))
         db.migrate(_conn)
-        if os.environ.get("NUTRIMATE_SEED_TEST") == "1":
-            seed_test.seed(_conn)
     return _conn
 
 

@@ -54,9 +54,10 @@ def _compute_item(conn, food_id: int, quantity: float, unit: str) -> dict:
     food = foods.get_food(conn, food_id)
     grams, source_kind, assumption = foods.resolve_grams(conn, food_id, quantity, unit)
     # Where the per-100 g values came from decides how the item is labelled in reports.
-    source_kind = {"label": "label", "user_estimate": "llm_estimate", "user": "recipe"}.get(
+    source_kind = {"label": "label", "user_estimate": "llm_estimate", "user": "recipe",
+                   "chatgpt_est": "llm_estimate"}.get(
         food["source"], source_kind)
-    if food["source"] == "user_estimate":
+    if food["source"] in ("user_estimate", "chatgpt_est"):
         assumption = "; ".join(filter(None, [assumption, "estimated value, not from a food table"]))
     per100 = Nutrients(D(food["kcal_100g"]), D(food["protein_100g"]),
                        D(food["carb_100g"]), D(food["fat_100g"]))

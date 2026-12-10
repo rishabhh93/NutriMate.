@@ -70,8 +70,8 @@ def search(conn: sqlite3.Connection, query: str, limit: int = 8) -> list[dict]:
     match = " OR ".join(f'"{t}"*' for t in tokens)
     rows = conn.execute(
         """SELECT f.* FROM food_fts JOIN food f ON f.id = food_fts.rowid
-           WHERE food_fts MATCH ? ORDER BY bm25(food_fts) LIMIT ?""",
-        (match, limit),
+           WHERE food_fts MATCH ? ORDER BY (lower(f.name) = ?) DESC, bm25(food_fts), length(f.name) LIMIT ?""",
+        (match, " ".join(tokens), limit),
     ).fetchall()
     return [
         {
