@@ -93,7 +93,7 @@ def test_summary_at_ten_pm_uses_stored_records(conn, food_ids):
                    slot="lunch", local_date="2026-12-01")
     msgs = reminders.due_messages(conn, ist(22, 5))
     summary = [m for m in msgs if m["kind"] == "summary"]
-    assert len(summary) == 1 and "Summary for 2026-12-01" in summary[0]["text"]
+    assert len(summary) == 1 and "2026-12-01" in summary[0]["text"]
     assert "356 kcal" in summary[0]["text"]
     assert not any(m["kind"] == "summary" for m in reminders.due_messages(conn, ist(22, 20)))
 

@@ -8,6 +8,7 @@ Trade-off: if delivery fails after the row is written, that reminder is lost
 """
 from __future__ import annotations
 
+import os
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -19,11 +20,13 @@ CATCHUP = timedelta(hours=2)     # a reminder later than this after its time is 
 FOLLOWUP_CATCHUP = timedelta(hours=1)   # a follow-up later than this after it was due is dropped
 PROMPT_WINDOW = timedelta(hours=6)
 
+NAME = os.environ.get("NUTRIMATE_NAME", "Rishabh")
+
 ASK = {
-    "breakfast": "Good morning! What did you have for breakfast?",
-    "lunch": "What did you have for lunch?",
-    "snack": "Any snacks or drinks this afternoon?",
-    "dinner": "What did you have for dinner?",
+    "breakfast": f"Morning {NAME} ☀️ what did you have for breakfast?",
+    "lunch": f"Lunch o'clock, {NAME} 🍛 what's on the plate?",
+    "snack": f"{NAME}, any snacks or chai so far today? 👀",
+    "dinner": f"Dinner time 🌙 what did you eat, {NAME}?",
 }
 
 
@@ -94,8 +97,8 @@ def due_messages(conn: sqlite3.Connection, now_utc: datetime, tz: str = DEFAULT_
                 conn.commit()
                 if cur.rowcount == 1:
                     out.append({"slot": name, "kind": "followup",
-                                "text": f"Still waiting to hear about {name}. "
-                                        f"Reply with what you ate, or say 'skip {name}'."})
+                                "text": f"Psst {NAME} 👀 still waiting on your {name}. "
+                                        f"Tell me what you had, or just say 'skip' if you didn't eat."})
     return out
 
 

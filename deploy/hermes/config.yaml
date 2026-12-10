@@ -9,6 +9,10 @@ model:
   api_key: ${GEMINI_API_KEY}       # filled in from .env
 timezone: Asia/Kolkata
 
+# No "Cronjob Response ... To stop or manage this job" header/footer around our reminders.
+cron:
+  wrap_response: false
+
 # The prototype keeps nutrition facts only in our database, never in agent memory.
 memory:
   memory_enabled: false

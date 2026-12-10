@@ -1,6 +1,8 @@
 """Totals and summaries. Pure SUM queries over stored records; text is templated, not LLM-written."""
 from __future__ import annotations
 
+import os
+
 import sqlite3
 from datetime import date, timedelta
 
@@ -52,11 +54,14 @@ def range_summary(conn: sqlite3.Connection, start: str, end: str) -> dict:
             "average_per_logged_day": avg, "highest_calorie_day": top}
 
 
+NAME = os.environ.get("NUTRIMATE_NAME", "Rishabh")
+
+
 def render_daily(conn: sqlite3.Connection, local_date: str, target: dict | None = None) -> str:
     t = day_totals(conn, local_date)
     tot = t["totals"]
-    lines = [f"Summary for {local_date}",
-             f"Total: {tot['kcal']:.0f} kcal · P {tot['protein_g']:.0f} g · "
+    lines = [f"📊 Your day, {NAME} ({local_date})",
+             f"🔥 Total: {tot['kcal']:.0f} kcal · P {tot['protein_g']:.0f} g · "
              f"C {tot['carb_g']:.0f} g · F {tot['fat_g']:.0f} g"]
     for slot, v in t["by_slot"].items():
         lines.append(f"- {slot}: {v['kcal']:.0f} kcal")
@@ -66,7 +71,7 @@ def render_daily(conn: sqlite3.Connection, local_date: str, target: dict | None 
     missing = [s for s in ("breakfast", "lunch", "snack", "dinner")
                if s not in t["by_slot"] and s not in t["skipped_slots"]]
     if missing:
-        lines.append("Not logged: " + ", ".join(missing))
+        lines.append("Not logged: " + ", ".join(missing) + " 🤷")
     if t["estimated_kcal_share"]:
-        lines.append(f"{round(t['estimated_kcal_share'] * 100)}% of calories rely on estimates or assumed portions.")
+        lines.append(f"Heads up: {round(t['estimated_kcal_share'] * 100)}% of these calories are estimates or assumed portions, so treat it as a close guess, not exact.")
     return "\n".join(lines)
