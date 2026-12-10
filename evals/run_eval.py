@@ -99,7 +99,7 @@ def main():
     data = Path(os.environ["NUTRIMATE_REAL_DATA"])
     cases = json.loads((ROOT / "evals/phrases.json").read_text())
     if a.only:
-        cases = [c for c in cases if a.only in c["name"]]
+        cases = [c for c in cases if any(o in c["name"] for o in a.only.split(","))]
     passed = 0
     with tempfile.TemporaryDirectory() as t:
         home, dbp = build_home(Path(t), a.python, data)
@@ -108,8 +108,10 @@ def main():
         for case in cases:
             reset(dbp, case.get("setup", {}))
             reply = ""
-            for msg in case["say"]:
-                reply = subprocess.run([a.hermes, "-z", msg], env=env, capture_output=True,
+            for i, msg in enumerate(case["say"]):
+                # later messages continue the same conversation, like a Telegram chat does
+                cmd = [a.hermes, "-z", msg] + (["--continue"] if i else [])
+                reply = subprocess.run(cmd, env=env, capture_output=True,
                                        text=True, timeout=240).stdout.strip()
             bad, names, total = check(dbp, case["expect"], reply)
             passed += not bad
