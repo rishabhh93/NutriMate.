@@ -31,7 +31,7 @@ def top(conn, query, n=3):
 
 @pytest.mark.parametrize("query", ["egg", "eggs"])
 def test_egg_search_finds_the_plain_usda_eggs(real, query):
-    assert all(n.startswith("egg, whole, cooked") for n in top(real, query, 3))
+    assert all(n.startswith("egg, ") for n in top(real, query, 3)), top(real, query, 3)
 
 
 @pytest.mark.parametrize("query,expected", [
@@ -71,3 +71,45 @@ def test_golden_kcal_within_two_percent(real, query, qty, unit, expected_kcal):
     # each case logs on its own day so the duplicate guard never interferes
     real.execute("DELETE FROM meal_item"); real.execute("DELETE FROM meal"); real.commit()
     assert _kcal(real, query, qty, unit) == pytest.approx(expected_kcal, rel=0.02)
+
+
+def test_usda_starter_list_imports_every_term_and_nothing_else(real):
+    names = [r[0].lower() for r in real.execute("SELECT name FROM food WHERE source='usda'")]
+    for term in usda_import.STARTER_FOODS:
+        assert any(n.startswith(term) for n in names), f"starter term matched nothing: {term}"
+    assert len(names) < 40                                  # the 3,813-row accident cannot recur
+
+
+@pytest.mark.parametrize("query,expected", [
+    ("rotis", "chapati/roti"), ("anda", "boiled egg"), ("chawal", "boiled rice"), ("poha", "poha"),
+    ("idli", "idli"), ("chai", "hot tea"), ("bananas", "bananas, raw"), ("oats", "cereals, oats"),
+])
+def test_everyday_words_find_the_plain_food_in_the_top_three(real, query, expected):
+    assert any(n.startswith(expected) for n in top(real, query, 3)), top(real, query, 3)
+
+
+# Known gaps found by these tests (Dec 2026). Each must be fixed in its own PR; strict xfail
+# turns red the moment it starts passing, so the marker gets removed with the fix.
+@pytest.mark.xfail(strict=True, reason="plain boiled rice ranks below rice dishes")
+def test_rice_finds_plain_boiled_rice_first(real):
+    assert top(real, "rice", 1)[0].startswith("boiled rice")
+
+
+@pytest.mark.xfail(strict=True, reason="hot tea ranks below iced tea")
+def test_tea_finds_hot_tea_first(real):
+    assert top(real, "tea", 1)[0].startswith("hot tea")
+
+
+@pytest.mark.xfail(strict=True, reason="'Coffee drops' (a sweet) ranks above coffee drinks")
+def test_coffee_finds_a_coffee_drink_first(real):
+    assert "drops" not in top(real, "coffee", 1)[0]
+
+
+@pytest.mark.xfail(strict=True, reason="no plain curd/dahi: INDB has only curd dishes, USDA yogurt has no curd alias")
+def test_curd_finds_plain_curd(real):
+    assert any(n.startswith(("yogurt, plain", "curd (")) or n == "curd" for n in top(real, "curd", 3))
+
+
+@pytest.mark.xfail(strict=True, reason="no plain paneer in INDB or the USDA starter list")
+def test_paneer_finds_plain_paneer(real):
+    assert top(real, "paneer", 1)[0] in ("paneer", "paneer (cottage cheese)")

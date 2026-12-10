@@ -1,0 +1,16 @@
+name: tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest mcp==1.26.0
+      # Real-data tests skip themselves (INDB/USDA are private and not in git); the bot eval needs a key.
+      - run: python -m pytest -q

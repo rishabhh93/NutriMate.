@@ -35,3 +35,28 @@ def test_log_meal_returns_ready_made_friendly_reply(conn, food_ids):
     assert f"{r['totals']['kcal']:.0f} kcal" in text           # numbers come from the calculation
     dup = tools.log_meal(conn, [{"food_id": food_ids["egg"], "quantity": 2, "unit": "egg"}], slot="dinner")
     assert dup["duplicate"] and "Already have that one" in dup["reply_text"]
+
+
+def test_edit_and_delete_round_trip(conn, food_ids):
+    out = tools.log_meal(conn, [{"food_id": food_ids["roti"], "quantity": 2, "unit": "roti"}],
+                         slot="lunch", local_date="2026-12-01")
+    item = out["items"][0]["item_id"]
+    assert tools.edit_meal_item(conn, item, quantity=3)["totals"]["kcal"] == 356.4
+    assert tools.delete_meal_item(conn, item) == {"deleted_item_id": item}
+    assert tools.get_day_summary(conn, "2026-12-01")["totals"]["kcal"] == 0
+    assert "error" in tools.delete_meal_item(conn, item)          # second delete is an error payload
+
+
+def test_saved_meal_reply_is_code_written(conn, food_ids):
+    tools.save_meal(conn, "usual breakfast", [{"food_id": food_ids["egg"], "quantity": 2, "unit": "egg"}])
+    out = tools.log_saved_meal(conn, "usual breakfast", slot="breakfast", local_date="2026-12-01")
+    assert out["totals"]["kcal"] == 143.0 and "Breakfast logged:" in out["reply_text"]
+
+
+def test_day_summary_has_reply_text(conn):
+    assert "Your day, Rishabh" in tools.get_day_summary(conn, "2026-12-01")["reply_text"]
+
+
+def test_skip_tool_without_a_pending_ask_is_an_error_payload(conn):
+    out = tools.skip_meal(conn)
+    assert "error" in out
