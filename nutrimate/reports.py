@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 
 import sqlite3
 from datetime import date, timedelta
@@ -75,4 +76,39 @@ def render_daily(conn: sqlite3.Connection, local_date: str, target: dict | None 
         lines.append("Not logged: " + ", ".join(missing) + " (the mystery meals 🤷)")
     if t["estimated_kcal_share"]:
         lines.append(f"Heads up: {round(t['estimated_kcal_share'] * 100)}% of these calories are estimates or assumed portions, so think of it as a close guess, not an exact count.")
+    return "\n".join(lines)
+
+
+_OPENERS = [
+    f"Nice one, {NAME} 🔥",
+    f"Logged! Your future self says thanks, {NAME} 😄",
+    f"Got it, {NAME}. Food diary updated 📒",
+    f"Yum. Filed away, {NAME} 😋",
+]
+
+
+def _clean_name(name: str) -> str:
+    return re.sub(r"\s*\(Includes[^)]*\)", "", name or "").strip()
+
+
+def render_logged(payload: dict) -> str:
+    """The friendly reply for a logged meal, written by code so the numbers and wording are fixed."""
+    slot = (payload.get("slot") or "meal").capitalize()
+    if payload.get("duplicate"):
+        return f"Already have that one in your {slot.lower()}, {NAME} 👍 Nothing new saved."
+    t = payload["totals"]
+    lines = [_OPENERS[payload["meal_id"] % len(_OPENERS)],
+             f"{slot} logged: {t['kcal']:.0f} kcal · P {t['protein_g']:.0f} g · "
+             f"C {t['carb_g']:.0f} g · F {t['fat_g']:.0f} g", ""]
+    for i in payload["items"]:
+        lines.append(f"• {_clean_name(i['food'])} · {i['grams']:g} g · {i['kcal']:.0f} kcal")
+    notes = []
+    for i in payload["items"]:
+        a = (i.get("assumption") or "").replace(" (assumed)", "")
+        if a and a not in notes:
+            notes.append(a)
+    if notes:
+        lines += ["", "Assumed: " + "; ".join(notes) + ". Tell me if any of that is off!"]
+    for w in payload.get("warnings") or []:
+        lines.append(f"⚠️ {w}")
     return "\n".join(lines)

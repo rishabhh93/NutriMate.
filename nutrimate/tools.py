@@ -58,7 +58,9 @@ def delete_meal(conn: sqlite3.Connection, meal_id: int) -> dict:
 def get_day_summary(conn: sqlite3.Connection, local_date: str | None = None) -> dict:
     """Totals and per-meal breakdown for a day (default: today)."""
     d = local_date or meals.local_date_for(meals.now_utc())
-    return reports.day_totals(conn, d)
+    out = reports.day_totals(conn, d)
+    out["reply_text"] = reports.render_daily(conn, d)
+    return out
 
 
 def pending_prompt(conn: sqlite3.Connection) -> dict:
@@ -112,7 +114,7 @@ def log_saved_meal(conn: sqlite3.Connection, name: str, slot: str | None = None,
 
 def log_meal_payload(r: dict) -> dict:
     """Same JSON shape as tools.log_meal, from a meals.log_meal result."""
-    return {
+    payload = {
         "meal_id": r["meal"]["id"], "duplicate": r["duplicate"], "slot": r["meal"]["slot"],
         "local_date": r["meal"]["local_date"], "totals": r["totals"], "warnings": r["warnings"],
         "items": [{"item_id": i["id"], "food": i["description_raw"], "grams": i["grams"],
@@ -120,3 +122,5 @@ def log_meal_payload(r: dict) -> dict:
                    "fat_g": i["fat_g"], "basis": i["source_kind"], "assumption": i["assumptions"]}
                   for i in r["items"]],
     }
+    payload["reply_text"] = reports.render_logged(payload)
+    return payload
