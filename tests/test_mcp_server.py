@@ -16,7 +16,7 @@ EXPECTED = {
     "pending_prompt": set(),
     "skip_meal": {"slot", "local_date"},
     "save_food": None,                      # many arguments; only the name is pinned
-    "save_meal": {"name", "items", "aliases"},
+    "save_meal": {"name", "items", "aliases", "meal_id"},
     "list_saved_meals": set(),
     "log_saved_meal": {"name", "slot", "scale", "local_date"},
 }

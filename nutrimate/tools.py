@@ -36,15 +36,39 @@ def edit_meal_item(conn: sqlite3.Connection, item_id: int, quantity: float | Non
         r = meals.edit_meal_item(conn, item_id, quantity=quantity, unit=unit)
     except (KeyError, ValueError, UnknownUnit) as e:
         return {"error": str(e)}
-    return {"meal_id": r["meal"]["id"], "totals": r["totals"]}
+    edited = next(_item(i) for i in r["items"] if i["id"] == item_id)
+    return {"edited": edited, **_meal_view(r)}
 
 
 def delete_meal_item(conn: sqlite3.Connection, item_id: int) -> dict:
-    try:
-        meals.delete_meal_item(conn, item_id)
-    except KeyError as e:
-        return {"error": str(e)}
-    return {"deleted_item_id": item_id}
+    """Delete one item. The result names the food that was removed and what is left in the meal."""
+    row = conn.execute("SELECT * FROM meal_item WHERE id = ?", (item_id,)).fetchone()
+    if row is None:
+        return {"error": f"meal item {item_id} not found"}
+    meals.delete_meal_item(conn, item_id)
+    return {"deleted": _item(row), **_meal_view(meals.get_meal(conn, row["meal_id"]))}
+
+
+def _item(i) -> dict:
+    return {"item_id": i["id"], "food": i["description_raw"], "quantity": i["quantity"],
+            "unit": i["unit"], "grams": i["grams"], "kcal": i["kcal"]}
+
+
+def _meal_view(r: dict) -> dict:
+    m = r["meal"]
+    return {"meal_id": m["id"], "slot": m["slot"], "local_date": m["local_date"],
+            "items": [_item(i) for i in r["items"]], "totals": r["totals"]}
+
+
+def day_meals(conn: sqlite3.Connection, local_date: str) -> list[dict]:
+    """Every meal of the day with its items and ids (what edit/delete/save need)."""
+    out = []
+    for m in conn.execute("SELECT id, status FROM meal WHERE local_date = ? ORDER BY eaten_at_utc, id",
+                          (local_date,)):
+        v = _meal_view(meals.get_meal(conn, m["id"]))
+        v["status"] = m["status"]
+        out.append(v)
+    return out
 
 
 def delete_meal(conn: sqlite3.Connection, meal_id: int) -> dict:
@@ -59,6 +83,7 @@ def get_day_summary(conn: sqlite3.Connection, local_date: str | None = None) -> 
     """Totals and per-meal breakdown for a day (default: today)."""
     d = local_date or meals.local_date_for(meals.now_utc())
     out = reports.day_totals(conn, d)
+    out["meals"] = day_meals(conn, d)
     out["reply_text"] = reports.render_daily(conn, d)
     return out
 
@@ -88,9 +113,16 @@ def save_food(conn: sqlite3.Connection, name: str, kcal_per_100g: float, protein
         return {"error": str(e)}
 
 
-def save_meal(conn: sqlite3.Connection, name: str, items: list[dict], aliases: str = "") -> dict:
-    """Save a named meal ("usual breakfast") from items [{food_id, quantity, unit}]. Does not log it."""
+def save_meal(conn: sqlite3.Connection, name: str, items: list[dict] | None = None, aliases: str = "",
+              meal_id: int | None = None) -> dict:
+    """Save a named meal ("usual breakfast") from items [{food_id, quantity, unit}], or copy the
+    items of an already logged meal (meal_id). Does not log it."""
     try:
+        if meal_id is not None:
+            items = [{"food_id": i["food_id"], "quantity": i["quantity"], "unit": i["unit"]}
+                     for i in meals.get_meal(conn, meal_id)["items"] if i["food_id"] is not None]
+        if not items:
+            return {"error": "nothing to save: give items or the meal_id of a logged meal"}
         return saved.save_meal(conn, name, items, aliases)
     except (ValueError, KeyError, UnknownUnit, sqlite3.IntegrityError) as e:
         return {"error": f"could not save meal: {e}"}

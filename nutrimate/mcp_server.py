@@ -37,13 +37,13 @@ def log_meal(items: list[dict], slot: str | None = None, local_date: str | None 
 
 @mcp.tool()
 def edit_meal_item(item_id: int, quantity: float | None = None, unit: str | None = None) -> dict:
-    """Change quantity/unit of one logged item (item_id from log_meal). Numbers are recalculated."""
+    """Change quantity/unit of one logged item (item_id from log_meal or get_day_summary's meals). For "3 roti not 2" set quantity=3. Result names the edited food."""
     return tools.edit_meal_item(conn(), item_id, quantity, unit)
 
 
 @mcp.tool()
 def delete_meal_item(item_id: int) -> dict:
-    """Delete one logged item."""
+    """Delete one logged item (item_id from log_meal or get_day_summary's meals). Result names the food actually removed and what is left."""
     return tools.delete_meal_item(conn(), item_id)
 
 
@@ -55,7 +55,7 @@ def delete_meal(meal_id: int) -> dict:
 
 @mcp.tool()
 def get_day_summary(local_date: str | None = None) -> dict:
-    """Totals (kcal, protein, carbs, fat) and per-meal breakdown for a date YYYY-MM-DD (default today)."""
+    """Totals and the day's meals for a date YYYY-MM-DD (default today). `meals` lists every meal with meal_id, slot and items (item_id, food, quantity, grams, kcal): use it to find ids before editing, deleting or saving."""
     return tools.get_day_summary(conn(), local_date)
 
 
@@ -81,9 +81,9 @@ def save_food(name: str, kcal_per_100g: float, protein_per_100g: float, carbs_pe
 
 
 @mcp.tool()
-def save_meal(name: str, items: list[dict], aliases: str = "") -> dict:
-    """Save a named reusable meal such as 'usual breakfast'. items: [{"food_id", "quantity", "unit"}]. Saving does NOT log it as eaten."""
-    return tools.save_meal(conn(), name, items, aliases)
+def save_meal(name: str, items: list[dict] | None = None, aliases: str = "", meal_id: int | None = None) -> dict:
+    """Save a named reusable meal such as 'usual breakfast'. For "save this", pass meal_id of the logged meal (copies its items); otherwise items: [{"food_id", "quantity", "unit"}]. Saving does NOT log it as eaten."""
+    return tools.save_meal(conn(), name, items, aliases, meal_id)
 
 
 @mcp.tool()

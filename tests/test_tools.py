@@ -42,7 +42,8 @@ def test_edit_and_delete_round_trip(conn, food_ids):
                          slot="lunch", local_date="2026-12-01")
     item = out["items"][0]["item_id"]
     assert tools.edit_meal_item(conn, item, quantity=3)["totals"]["kcal"] == 356.4
-    assert tools.delete_meal_item(conn, item) == {"deleted_item_id": item}
+    d = tools.delete_meal_item(conn, item)
+    assert d["deleted"]["item_id"] == item and d["items"] == [] and d["totals"]["kcal"] == 0
     assert tools.get_day_summary(conn, "2026-12-01")["totals"]["kcal"] == 0
     assert "error" in tools.delete_meal_item(conn, item)          # second delete is an error payload
 
@@ -60,3 +61,42 @@ def test_day_summary_has_reply_text(conn):
 def test_skip_tool_without_a_pending_ask_is_an_error_payload(conn):
     out = tools.skip_meal(conn)
     assert "error" in out
+
+
+def _egg_and_bread(conn, food_ids):
+    return tools.log_meal(conn, [{"food_id": food_ids["egg"], "quantity": 2, "unit": "egg"},
+                                 {"food_id": food_ids["bread"], "quantity": 1, "unit": "slice"}],
+                          slot="breakfast", local_date="2025-01-01")
+
+
+def test_day_summary_lists_meals_with_item_ids(conn, food_ids):
+    r = _egg_and_bread(conn, food_ids)
+    s = tools.get_day_summary(conn, "2025-01-01")
+    (m,) = s["meals"]
+    assert m["meal_id"] == r["meal_id"] and m["slot"] == "breakfast" and m["status"] == "logged"
+    assert [(i["item_id"], i["food"]) for i in m["items"]] == [(i["item_id"], i["food"]) for i in r["items"]]
+
+
+def test_delete_names_the_food_actually_removed(conn, food_ids):
+    r = _egg_and_bread(conn, food_ids)
+    bread = next(i for i in r["items"] if "bread" in i["food"].lower())
+    d = tools.delete_meal_item(conn, bread["item_id"])
+    assert "bread" in d["deleted"]["food"].lower()
+    assert [i["food"] for i in d["items"]] == [r["items"][0]["food"]]
+    assert d["totals"]["kcal"] == r["items"][0]["kcal"]
+
+
+def test_edit_names_the_food_and_new_quantity(conn, food_ids):
+    r = _egg_and_bread(conn, food_ids)
+    e = tools.edit_meal_item(conn, r["items"][0]["item_id"], quantity=3)
+    assert e["edited"]["quantity"] == 3 and e["edited"]["grams"] == 150
+    assert len(e["items"]) == 2
+
+
+def test_save_meal_from_a_logged_meal(conn, food_ids):
+    r = _egg_and_bread(conn, food_ids)
+    s = tools.save_meal(conn, "usual breakfast", meal_id=r["meal_id"])
+    assert "error" not in s
+    again = tools.log_saved_meal(conn, "usual breakfast", slot="breakfast", local_date="2025-01-02")
+    assert again["totals"] == r["totals"]
+    assert "error" in tools.save_meal(conn, "empty")
