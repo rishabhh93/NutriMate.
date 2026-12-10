@@ -71,7 +71,7 @@ def render_daily(conn: sqlite3.Connection, local_date: str, target: dict | None 
     missing = [s for s in ("breakfast", "lunch", "snack", "dinner")
                if s not in t["by_slot"] and s not in t["skipped_slots"]]
     if missing:
-        lines.append("Not logged: " + ", ".join(missing) + " 🤷")
+        lines.append("Not logged: " + ", ".join(missing) + " (the mystery meals 🤷)")
     if t["estimated_kcal_share"]:
-        lines.append(f"Heads up: {round(t['estimated_kcal_share'] * 100)}% of these calories are estimates or assumed portions, so treat it as a close guess, not exact.")
+        lines.append(f"Heads up: {round(t['estimated_kcal_share'] * 100)}% of these calories are estimates or assumed portions, so think of it as a close guess, not an exact count.")
     return "\n".join(lines)
