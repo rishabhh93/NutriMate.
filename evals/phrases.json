@@ -1,0 +1,7 @@
+[
+  {"say": "2 boiled eggs, 1 banana and a glass of milk", "expect_foods": ["egg", "banana", "milk"], "kcal": [380, 440]},
+  {"say": "1 roti and a cup of milk", "expect_foods": ["chapati", "milk"], "kcal": [200, 250]},
+  {"say": "150 g chicken breast", "expect_foods": ["chicken"], "kcal": [230, 270]},
+  {"say": "2 roti with chicken curry", "expect_foods": ["chapati", "chicken curry"], "kcal": [250, 600]},
+  {"say": "an apple and some almonds", "expect_foods": ["apple", "almond"], "kcal": [100, 400]}
+]

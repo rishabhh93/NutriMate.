@@ -144,3 +144,9 @@ def test_meal_without_a_slot_gets_one_from_the_time_of_day(conn, food_ids):
     a = meals.log_meal(conn, items=[{"food_id": food_ids["egg"], "quantity": 1, "unit": "egg"}], eaten_at_utc=morning)
     b = meals.log_meal(conn, items=[{"food_id": food_ids["egg"], "quantity": 1, "unit": "egg"}], eaten_at_utc=evening)
     assert a["meal"]["slot"] == "breakfast" and b["meal"]["slot"] == "dinner"
+
+
+def test_search_handles_plural_words(conn):
+    foods.add_food(conn, name="Egg, boiled", kcal_100g=155, protein_100g=12.6, carb_100g=1.1,
+                   fat_100g=10.6, source="usda")
+    assert foods.search(conn, "eggs")[0]["name"] == "Egg, boiled"
