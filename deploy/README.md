@@ -1,0 +1,38 @@
+# Deploying the NutriMate prototype to the VPS
+
+Runs one container: the Hermes gateway (Telegram bot) plus our nutrition tools and a reminder job.
+Data (the SQLite file and Hermes state) is kept in `./data`. The food list is a **TEST-ONLY demo
+list**: calorie numbers are not real nutrition data yet.
+
+## One-time setup (on the VPS)
+
+1. In Telegram, open @BotFather, send `/revoke`, pick `my_nutrimate_bot`, and keep the new token.
+   (The old token was shown in a chat, so replace it.)
+2. Get Docker running on the VPS (in Hostinger's panel choose the Docker OS template, or install Docker).
+3. Get the code and make the data folder:
+   ```bash
+   git clone -b feauture-dev/first-iteration https://github.com/rishabhh93/NutriMate. nutrimate
+   cd nutrimate
+   mkdir -p data && sudo chown 1000:1000 data
+   cp .env.example .env && chmod 600 .env
+   ```
+4. Open `.env` in an editor and fill in `TELEGRAM_BOT_TOKEN` and `GEMINI_API_KEY`.
+   `TELEGRAM_ALLOWED_USERS` is already set to your Telegram ID.
+5. Start it:
+   ```bash
+   docker compose -f deploy/docker-compose.yml up -d --build
+   docker compose -f deploy/docker-compose.yml logs -f
+   ```
+6. In Telegram, message `@my_nutrimate_bot`: "3 eggs, 2 slices of brown bread and a coffee for breakfast".
+
+## Daily use / maintenance
+- Update: `git pull && docker compose -f deploy/docker-compose.yml up -d --build`
+- Logs: `docker compose -f deploy/docker-compose.yml logs --tail 100`
+- Stop: `docker compose -f deploy/docker-compose.yml down` (the bot just goes quiet; data stays in `./data`)
+- Change the AI model: edit `model:` in `deploy/hermes/config.yaml`, rebuild. No code change needed.
+- Reminder times: breakfast 09:00, lunch 14:00, snack 17:00, dinner 21:00, summary 22:00 (IST), with one
+  follow-up after 45 min. They live in the `reminder_slot` table of `./data/nutrimate.db`.
+
+## Not covered
+No backups (by choice): if the VPS disk is lost, the food history is lost. Copy `./data/nutrimate.db`
+somewhere now and then if you want a safety net.
