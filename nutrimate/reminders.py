@@ -41,8 +41,8 @@ def due_messages(conn: sqlite3.Connection, now_utc: datetime, tz: str = DEFAULT_
     """Messages to send right now: [{slot, kind: 'ask'|'followup'|'summary', text}]."""
     zone = ZoneInfo(tz)
     now_local = now_utc.astimezone(zone)
-    today = now_local.date()
-    date_s = today.isoformat()
+    date_s = local_date_for(now_utc, tz)          # same 04:00 day boundary as meals
+    today = datetime.fromisoformat(date_s).date()
     out: list[dict] = []
 
     slots = conn.execute(
@@ -119,11 +119,19 @@ def pending_prompt(conn: sqlite3.Connection, now_utc: datetime, tz: str = DEFAUL
     return None
 
 
-def skip_meal(conn: sqlite3.Connection, slot: str, local_date: str | None = None,
+def skip_meal(conn: sqlite3.Connection, slot: str | None = None, local_date: str | None = None,
               now_utc: datetime | None = None) -> dict:
-    """Record that a meal was not eaten, so it is not asked about again."""
+    """Record that a meal was not eaten, so it is not asked about again.
+
+    With no slot, skips the meal the user was last asked about (the reminder is sent by a cron job,
+    so the chat model cannot see it); raises ValueError if nothing is pending."""
     now_utc = now_utc or datetime.now(timezone.utc)
-    slot = slot.strip().lower()
+    slot = (slot or "").strip().lower()
+    if not slot:
+        pending = pending_prompt(conn, now_utc)
+        if pending is None:
+            raise ValueError("no meal is waiting for an answer; ask the user which meal to skip")
+        slot, local_date = pending["slot"], local_date or pending["local_date"]
     if slot.endswith("s") and conn.execute("SELECT 1 FROM reminder_slot WHERE name = ?",
                                            (slot[:-1],)).fetchone():
         slot = slot[:-1]                     # "snacks" -> "snack"

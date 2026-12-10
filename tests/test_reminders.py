@@ -1,6 +1,8 @@
 """Reminders use a fixed clock. IST = UTC+05:30, so 09:00 IST = 03:30 UTC."""
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from nutrimate import db, meals, reminders
 
 UTC = timezone.utc
@@ -105,3 +107,30 @@ def test_pending_prompt_points_at_the_open_question_then_clears(conn, food_ids):
                    slot="breakfast", local_date="2026-12-01")
     assert reminders.pending_prompt(conn, ist(9, 7)) is None
     assert reminders.pending_prompt(conn, ist(16, 0)) is None     # stale question expires
+
+
+def test_skip_with_no_slot_skips_the_meal_last_asked_about(conn):
+    reminders.due_messages(conn, ist(9, 5))                      # breakfast ask goes out
+    out = reminders.skip_meal(conn, None, now_utc=ist(9, 20))
+    assert out == {"skipped": "breakfast", "local_date": "2026-12-01"}
+    assert reminders.due_messages(conn, ist(9, 50)) == []        # no follow-up after the skip
+    assert conn.execute("SELECT slot FROM meal WHERE status='skipped'").fetchall()[0][0] == "breakfast"
+
+
+def test_skip_with_no_slot_picks_the_latest_ask_not_an_older_one(conn):
+    reminders.due_messages(conn, ist(9, 5))                      # breakfast, never answered
+    reminders.due_messages(conn, ist(14, 5))                     # lunch asked later
+    assert reminders.skip_meal(conn, "", now_utc=ist(14, 10))["skipped"] == "lunch"
+
+
+def test_skip_with_no_slot_and_nothing_pending_is_an_error(conn):
+    with pytest.raises(ValueError):
+        reminders.skip_meal(conn, None, now_utc=ist(11, 0))
+
+
+def test_reminder_day_matches_meal_day_between_midnight_and_four(conn):
+    # 03:30 IST on the 2nd still belongs to the 1st; its 09:00 / 14:00 slots are long past, nothing is due
+    assert reminders.due_messages(conn, ist(3, 30, day=2)) == []
+    # and the first reminder after 04:00 is for the new day
+    assert reminders.due_messages(conn, ist(9, 5, day=2))[0]["slot"] == "breakfast"
+    assert conn.execute("SELECT local_date FROM reminder_event").fetchone()[0] == "2026-12-02"

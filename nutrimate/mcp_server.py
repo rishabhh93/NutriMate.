@@ -69,8 +69,8 @@ def pending_prompt() -> dict:
 
 
 @mcp.tool()
-def skip_meal(slot: str, local_date: str | None = None) -> dict:
-    """Record that a meal was not eaten. slot: breakfast|lunch|snack|dinner."""
+def skip_meal(slot: str | None = None, local_date: str | None = None) -> dict:
+    """Record that a meal was not eaten. slot: breakfast|lunch|snack|dinner. If the user did not name a meal (just "skip"), leave slot empty: it skips the meal they were last asked about, and the result says which one."""
     return tools.skip_meal(conn(), slot, local_date)
 
 

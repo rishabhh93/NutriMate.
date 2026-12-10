@@ -66,8 +66,8 @@ def pending_prompt(conn: sqlite3.Connection) -> dict:
     return {"pending": reminders.pending_prompt(conn, meals.now_utc())}
 
 
-def skip_meal(conn: sqlite3.Connection, slot: str, local_date: str | None = None) -> dict:
-    """Record that a meal (breakfast|lunch|snack|dinner) was not eaten."""
+def skip_meal(conn: sqlite3.Connection, slot: str | None = None, local_date: str | None = None) -> dict:
+    """Record that a meal (breakfast|lunch|snack|dinner) was not eaten. No slot = the meal last asked about."""
     try:
         return reminders.skip_meal(conn, slot, local_date)
     except ValueError as e:
