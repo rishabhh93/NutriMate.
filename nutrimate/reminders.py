@@ -8,23 +8,48 @@ Trade-off: if delivery fails after the row is written, that reminder is lost
 """
 from __future__ import annotations
 
+import os
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from . import reports
-from .meals import DEFAULT_TZ, local_date_for
+from .meals import DEFAULT_DAY_START_HOUR, DEFAULT_TZ, local_date_for
 
 CATCHUP = timedelta(hours=2)     # a reminder later than this after its time is dropped
 FOLLOWUP_CATCHUP = timedelta(hours=1)   # a follow-up later than this after it was due is dropped
 PROMPT_WINDOW = timedelta(hours=6)
 
+NAME = os.environ.get("NUTRIMATE_NAME", "Rishabh")
+
+# Several wordings per meal so it doesn't feel like a robot; picked by date (stable within a day).
 ASK = {
-    "breakfast": "Good morning! What did you have for breakfast?",
-    "lunch": "What did you have for lunch?",
-    "snack": "Any snacks or drinks this afternoon?",
-    "dinner": "What did you have for dinner?",
+    "breakfast": [
+        f"Rise and shine, {NAME} ☀️ What did you have for breakfast?",
+        f"Good morning {NAME}! Breakfast report, please 🍳",
+        f"Morning {NAME}! Your stomach has filed a request: what did you eat? 😄",
+    ],
+    "lunch": [
+        f"Lunch time, {NAME} 🍛 What's on the plate?",
+        f"Hope lunch was good, {NAME}! Spill the details 👀",
+        f"Hey {NAME}, did you eat or are we pretending lunch didn't happen? 😅",
+    ],
+    "snack": [
+        f"Snack check, {NAME} 🍪 Anything tasty since lunch?",
+        f"Any tea, coffee or sneaky snacks this afternoon, {NAME}? 👀",
+        f"Hey {NAME}, no judgement, but did anything snack-shaped happen today? 😏",
+    ],
+    "dinner": [
+        f"Dinner time 🌙 What did you eat, {NAME}?",
+        f"Last big meal of the day, {NAME}! What was on the menu? 🍽️",
+        f"Hey {NAME}, how was dinner? Tell me everything 😋",
+    ],
 }
+
+
+def _ask_text(name: str, local_date: str) -> str:
+    options = ASK[name]
+    return options[sum(map(ord, local_date)) % len(options)]
 
 
 def _iso(dt: datetime) -> str:
@@ -50,6 +75,8 @@ def due_messages(conn: sqlite3.Connection, now_utc: datetime, tz: str = DEFAULT_
     for s in slots:
         hh, mm = map(int, s["local_time"].split(":"))
         scheduled = datetime(today.year, today.month, today.day, hh, mm, tzinfo=zone)
+        if (hh, mm) < (DEFAULT_DAY_START_HOUR, 0):
+            scheduled += timedelta(days=1)   # e.g. a 00:00 summary: just after midnight, same 'day'
         if now_local < scheduled:
             continue
         name = s["name"]
@@ -72,7 +99,7 @@ def due_messages(conn: sqlite3.Connection, now_utc: datetime, tz: str = DEFAULT_
                 out.append({"slot": name, "kind": "summary",
                             "text": reports.render_daily(conn, date_s, _target(conn, date_s))})
             else:
-                out.append({"slot": name, "kind": "ask", "text": ASK[name]})
+                out.append({"slot": name, "kind": "ask", "text": _ask_text(name, date_s)})
             continue
 
         # follow-up, at most once, only while still unanswered
@@ -94,8 +121,9 @@ def due_messages(conn: sqlite3.Connection, now_utc: datetime, tz: str = DEFAULT_
                 conn.commit()
                 if cur.rowcount == 1:
                     out.append({"slot": name, "kind": "followup",
-                                "text": f"Still waiting to hear about {name}. "
-                                        f"Reply with what you ate, or say 'skip {name}'."})
+                                "text": f"Psst {NAME} 👀 I'm still waiting on your {name}. "
+                                        f"Tell me what you had, or just say 'skip' if you didn't eat. "
+                                        f"I promise not to judge (much) 😄"})
     return out
 
 

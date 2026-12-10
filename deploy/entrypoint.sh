@@ -12,10 +12,8 @@ cp /app/deploy/hermes/scripts/reminder_tick.py "$HERMES_HOME/scripts/reminder_ti
 
 python - <<PY
 import os
-from nutrimate import db, seed_test
+from nutrimate import db
 c = db.connect(os.environ["NUTRIMATE_DB"]); db.migrate(c)
-if os.environ.get("NUTRIMATE_SEED_TEST", "1") == "1":
-    print("seeded test foods:", seed_test.seed(c))
 PY
 
 # One job, every 5 minutes. Our DB decides what (if anything) is due.

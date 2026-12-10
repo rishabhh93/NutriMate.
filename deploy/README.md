@@ -30,7 +30,7 @@ list**: calorie numbers are not real nutrition data yet.
 - Logs: `docker compose -f deploy/docker-compose.yml logs --tail 100`
 - Stop: `docker compose -f deploy/docker-compose.yml down` (the bot just goes quiet; data stays in `./data`)
 - Change the AI model: edit `model:` in `deploy/hermes/config.yaml`, rebuild. No code change needed.
-- Reminder times: breakfast 09:00, lunch 14:00, snack 17:00, dinner 21:00, summary 22:00 (IST), with one
+- Reminder times: lunch 15:00, snack 18:00, dinner 22:00, summary 00:00 (IST; no breakfast ask), with one
   follow-up after 45 min. They live in the `reminder_slot` table of `./data/nutrimate.db`.
 
 ## Not covered
