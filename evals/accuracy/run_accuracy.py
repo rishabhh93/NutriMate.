@@ -33,7 +33,7 @@ PROMPT = ("For each food below, give calories and protein for EXACTLY the weight
 
 
 def source_numbers(conn, dish: dict) -> dict:
-    foods, kcal, grams = [], 0.0, 0.0
+    foods, kcal, grams, prot = [], 0.0, 0.0, 0.0
     for name, g in dish["source"]:
         r = conn.execute("SELECT kcal_100g, protein_100g, carb_100g, fat_100g FROM food "
                          "WHERE trim(name) = ?", (name,)).fetchone()
@@ -42,8 +42,9 @@ def source_numbers(conn, dish: dict) -> dict:
         per = {"kcal": r[0], "protein_g": r[1], "carb_g": r[2], "fat_g": r[3]}
         foods.append({"name": name, "per_100g": per})
         kcal += per["kcal"] * g / 100
+        prot += per["protein_g"] * g / 100
         grams += g
-    return {"kcal": kcal, "grams": grams, "foods": foods}
+    return {"kcal": kcal, "grams": grams, "foods": foods, "protein_g": prot}
 
 
 def ask_openai(dishes: list[dict], model: str) -> dict:
@@ -72,8 +73,11 @@ def main():
     a.add_argument("--no-app", action="store_true", help="only compare sources with ChatGPT")
     a.add_argument("--openai", action="store_true"); a.add_argument("--model", default="gpt-4o-mini")
     a.add_argument("--write-prompt", action="store_true"); a.add_argument("--only", default="")
+    a.add_argument("--dishes", default=str(HERE / "dishes.json"))
+    a.add_argument("--answers", default=str(HERE / "chatgpt_answers.json"))
+    a.add_argument("--report", default=str(HERE / "report.md"))
     a = a.parse_args()
-    dishes = json.loads((HERE / "dishes.json").read_text())
+    dishes = json.loads(Path(a.dishes).read_text())
     if a.only:
         dishes = [d for d in dishes if any(o in d["say"] for o in a.only.split(","))]
     if a.write_prompt:
@@ -81,7 +85,7 @@ def main():
     if a.openai:
         gpt = ask_openai(dishes, a.model)
     else:
-        f = HERE / "chatgpt_answers.json"
+        f = Path(a.answers)
         gpt = {x["say"]: x for x in json.loads(f.read_text())} if f.exists() else {}
     data = Path(os.environ["NUTRIMATE_REAL_DATA"])
     rows = []
@@ -93,11 +97,14 @@ def main():
         for d in dishes:
             src = source_numbers(conn, d)
             g = gpt.get(d["say"], {}).get("kcal")
+            gp = gpt.get(d["say"], {}).get("protein_g")
             items = [] if a.no_app else app_numbers(env, a.hermes, dbp, d["say"])
             app = sum(i["kcal"] for i in items) if items else None
             row = {"say": d["say"], "app": app, "source": src["kcal"], "chatgpt": g,
                    "app_vs_source": compare.pct(app, src["kcal"]), "app_vs_chatgpt": compare.pct(app, g),
                    "source_vs_chatgpt": compare.pct(src["kcal"], g),
+                   "protein_source": src["protein_g"], "protein_chatgpt": gp,
+                   "protein_source_vs_chatgpt": compare.pct(src["protein_g"], gp),
                    "app_foods": ", ".join(f"{i['food']} {i['grams']:.0f} g" for i in items),
                    "why": [] if a.no_app else compare.causes(d, items, src, g)}
             if a.no_app:
@@ -109,16 +116,18 @@ def main():
         conn.close()
     lines = ["# Calorie accuracy: NutriMate vs ChatGPT vs INDB/USDA", "",
              "Same weight for all three. Source = per-100 g data x grams (code only).", "",
-             "| Dish | App kcal | Source kcal | ChatGPT kcal | App vs source | App vs ChatGPT | Source vs ChatGPT | Why |",
-             "|---|---|---|---|---|---|---|---|"]
+             "| Dish | App kcal | Source kcal | ChatGPT kcal | App vs source | App vs ChatGPT | Source vs ChatGPT | Protein source / ChatGPT | Why |",
+             "|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         lines.append(f"| {r['say']} | {fmt(r['app'])} | {fmt(r['source'])} | {fmt(r['chatgpt'])} | "
                      f"{fp(r['app_vs_source'])} | {fp(r['app_vs_chatgpt'])} | {fp(r['source_vs_chatgpt'])} | "
+                     f"{fmt(r['protein_source'])} / {fmt(r['protein_chatgpt'])} g | "
                      f"{'; '.join(r['why']) or 'ok'} |")
     lines += ["", "## Summary", ""] + [f"- {compare.summary(rows, k)}"
-                                       for k in ("app_vs_source", "app_vs_chatgpt", "source_vs_chatgpt")]
-    (HERE / "report.md").write_text("\n".join(lines) + "\n")
-    print("\n" + "\n".join(lines[-3:]) + f"\n\nReport: {HERE / 'report.md'}")
+                                       for k in ("app_vs_source", "app_vs_chatgpt", "source_vs_chatgpt",
+                                                 "protein_source_vs_chatgpt")]
+    Path(a.report).write_text("\n".join(lines) + "\n")
+    print("\n" + "\n".join(lines[-4:]) + f"\n\nReport: {a.report}")
 
 
 def fmt(v):
