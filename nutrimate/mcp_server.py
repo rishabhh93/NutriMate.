@@ -30,9 +30,9 @@ def search_foods(query: str) -> dict:
 
 
 @mcp.tool()
-def log_meal(items: list[dict], slot: str | None = None, local_date: str | None = None) -> dict:
-    """Save a meal. items: [{"food_id": int, "quantity": number, "unit": "g" or a portion unit from search_foods}]. slot: breakfast|lunch|snack|dinner. Never pass calories; they are computed here."""
-    return tools.log_meal(conn(), items, slot, local_date)
+def log_meal(items: list[dict], meal_word: str | None = None, local_date: str | None = None) -> dict:
+    """Save a meal. items: [{"food_id": int, "quantity": number, "unit": "g" or a portion unit from search_foods}]. meal_word: ONLY the meal word the user literally typed ("breakfast", "lunch", "snack", "dinner", "nashta"...); otherwise leave it empty and the server picks the meal (a waiting reminder, else Rishabh's own reminder times). Never pass calories; they are computed here."""
+    return tools.log_meal(conn(), items, local_date=local_date, meal_word=meal_word)
 
 
 @mcp.tool()
@@ -93,9 +93,9 @@ def list_saved_meals() -> dict:
 
 
 @mcp.tool()
-def log_saved_meal(name: str, slot: str | None = None, scale: float = 1.0, local_date: str | None = None) -> dict:
-    """Log a saved meal as eaten (e.g. user says 'usual breakfast'). scale 0.5 = half. Only call when the user says they had it."""
-    return tools.log_saved_meal(conn(), name, slot, scale, local_date)
+def log_saved_meal(name: str, meal_word: str | None = None, scale: float = 1.0, local_date: str | None = None) -> dict:
+    """Log a saved meal as eaten (e.g. user says 'usual breakfast'). scale 0.5 = half. Only call when the user says they had it. meal_word: only a meal word the user typed for WHEN they ate it ("had my usual shake for dinner" -> "dinner"); otherwise empty and the server picks the meal."""
+    return tools.log_saved_meal(conn(), name, scale=scale, local_date=local_date, meal_word=meal_word)
 
 
 if __name__ == "__main__":

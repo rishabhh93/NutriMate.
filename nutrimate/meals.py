@@ -25,15 +25,47 @@ def local_date_for(when_utc: datetime, tz: str = DEFAULT_TZ,
     return (local - timedelta(hours=day_start_hour)).date().isoformat()
 
 
-def infer_slot(when_utc: datetime, tz: str = DEFAULT_TZ) -> str:
-    """Best-guess meal slot from the local time, used only when the caller gives none."""
-    hour = when_utc.astimezone(ZoneInfo(tz)).hour
-    if 4 <= hour < 11:
-        return "breakfast"
-    if 11 <= hour < 16:
-        return "lunch"
-    if 16 <= hour < 20:
-        return "snack"
+MEAL_SLOTS = ("breakfast", "lunch", "snack", "dinner")
+# Used only if the reminder_slot table has no times (it always has them after migrations).
+_FALLBACK_TIMES = {"breakfast": "09:00", "lunch": "15:00", "snack": "18:00", "dinner": "22:00"}
+
+
+def meal_windows(conn: sqlite3.Connection | None,
+                 day_start_hour: int = DEFAULT_DAY_START_HOUR) -> list[tuple[str, int, int]]:
+    """Each meal's time window, from the user's own reminder times (reminder_slot, enabled or not).
+    A window runs from halfway after the previous meal's reminder to halfway before the next one;
+    the first starts at the day start (04:00) and the last runs until the next day start.
+    Returns [(slot, start_minute, end_minute)] with minutes counted from the day start."""
+    times = dict(_FALLBACK_TIMES)
+    if conn is not None:
+        rows = conn.execute("SELECT name, local_time FROM reminder_slot WHERE name IN (?,?,?,?)",
+                            MEAL_SLOTS).fetchall()
+        times.update({r[0]: r[1] for r in rows})
+
+    def rel(hhmm: str) -> int:
+        h, m = map(int, hhmm.split(":"))
+        return (h * 60 + m - day_start_hour * 60) % 1440
+
+    order = sorted(MEAL_SLOTS, key=lambda s: rel(times[s]))
+    marks = [rel(times[s]) for s in order]
+    out = []
+    for i, slot in enumerate(order):
+        start = 0 if i == 0 else (marks[i - 1] + marks[i]) // 2
+        end = 1440 if i == len(order) - 1 else (marks[i] + marks[i + 1]) // 2
+        out.append((slot, start, end))
+    return out
+
+
+def infer_slot(conn: sqlite3.Connection | None, when_utc: datetime, tz: str = DEFAULT_TZ,
+               day_start_hour: int = DEFAULT_DAY_START_HOUR) -> str:
+    """Meal slot for a time when the user named none, from the user's own reminder times.
+    With lunch 15:00, snack 18:00, dinner 22:00 (breakfast 09:00): breakfast 04:00-12:00,
+    lunch 12:00-16:30, snack 16:30-20:00, dinner 20:00-04:00."""
+    local = when_utc.astimezone(ZoneInfo(tz))
+    minute = (local.hour * 60 + local.minute - day_start_hour * 60) % 1440
+    for slot, start, end in meal_windows(conn, day_start_hour):
+        if start <= minute < end:
+            return slot
     return "dinner"
 
 
@@ -105,7 +137,7 @@ def log_meal(conn: sqlite3.Connection, *, items: list[dict], slot: str | None = 
     an identical meal was already logged (nothing new is written)."""
     when = eaten_at_utc or now_utc()
     local_date = local_date or local_date_for(when)
-    slot = slot or infer_slot(when)
+    slot = slot or infer_slot(conn, when)
     key = idempotency_key or _auto_key(local_date, slot, items)
 
     existing = conn.execute("SELECT id FROM meal WHERE idempotency_key = ?", (key,)).fetchone()

@@ -152,15 +152,29 @@ def test_search_handles_plural_words(conn):
     assert foods.search(conn, "eggs")[0]["name"] == "Egg, boiled"
 
 
-@pytest.mark.parametrize("hhmm,slot", [
-    ("03:59", "dinner"), ("04:00", "breakfast"), ("10:59", "breakfast"), ("11:00", "lunch"),
-    ("15:59", "lunch"), ("16:00", "snack"), ("19:59", "snack"), ("20:00", "dinner"), ("23:59", "dinner"),
-])
-def test_infer_slot_boundaries_ist(hhmm, slot):
+def _ist(hhmm):
     from datetime import timedelta
     h, m = map(int, hhmm.split(":"))
     ist = timezone(timedelta(hours=5, minutes=30))
-    assert meals.infer_slot(datetime(2026, 12, 1, h, m, tzinfo=ist).astimezone(timezone.utc)) == slot
+    return datetime(2026, 12, 1, h, m, tzinfo=ist).astimezone(timezone.utc)
+
+
+# Rishabh's reminder times: breakfast 09:00 (off), lunch 15:00, snack 18:00, dinner 22:00.
+@pytest.mark.parametrize("hhmm,slot", [
+    ("04:00", "breakfast"), ("11:59", "breakfast"), ("12:00", "lunch"), ("16:29", "lunch"),
+    ("16:30", "snack"), ("19:59", "snack"), ("20:00", "dinner"), ("23:59", "dinner"),
+    ("02:00", "dinner"), ("03:59", "dinner"),
+])
+def test_infer_slot_follows_the_users_reminder_times(conn, hhmm, slot):
+    assert meals.infer_slot(conn, _ist(hhmm)) == slot
+
+
+def test_slot_windows_move_when_a_reminder_time_changes(conn):
+    conn.execute("UPDATE reminder_slot SET local_time = '13:00' WHERE name = 'lunch'")
+    # breakfast 09:00 / lunch 13:00 -> lunch from 11:00; lunch 13:00 / snack 18:00 -> snack from 15:30
+    assert meals.infer_slot(conn, _ist("11:00")) == "lunch"
+    assert meals.infer_slot(conn, _ist("15:29")) == "lunch"
+    assert meals.infer_slot(conn, _ist("15:30")) == "snack"
 
 
 @pytest.mark.parametrize("hhmm,day", [("03:59", "2026-11-30"), ("04:00", "2026-12-01"), ("23:59", "2026-12-01")])

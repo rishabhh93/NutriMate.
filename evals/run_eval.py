@@ -6,7 +6,8 @@ one-shot session, so cases also prove the bot works without chat memory.
   python evals/run_eval.py [--hermes hermes] [--python python] [--only NAME]
 
 Case keys: say (list of messages), setup.pending (a slot just asked by a reminder), expect:
-  foods / no_foods (substrings of stored item names), kcal [lo, hi], slot, skipped, rows,
+  foods / no_foods (substrings of stored item names), kcal [lo, hi], slot ("by_time" = from the
+  reminder times at run time), skipped, rows,
   min_rows, meals (logged meals), saved (saved meal name), reply_has (in the last reply),
   or_saved_estimate (with rows: pass if the bot saved an estimate instead).
 """
@@ -75,8 +76,13 @@ def check(dbp: Path, exp: dict, reply: str) -> list[str]:
         if f in names: bad.append(f"unexpected food {f!r}")
     if "kcal" in exp and not exp["kcal"][0] <= total <= exp["kcal"][1]:
         bad.append(f"kcal {total:.0f} not in {exp['kcal']}")
-    if "slot" in exp and any(i[2] != exp["slot"] for i in items):
-        bad.append(f"slot {[i[2] for i in items]} != {exp['slot']}")
+    want_slot = exp.get("slot")
+    if want_slot == "by_time":                       # no meal named, no reminder: the user's own times
+        c = sqlite3.connect(dbp)
+        want_slot = meals.infer_slot(c, meals.now_utc())
+        c.close()
+    if want_slot and any(i[2] != want_slot for i in items):
+        bad.append(f"slot {[i[2] for i in items]} != {want_slot}")
     if "skipped" in exp and exp["skipped"] not in skipped:
         bad.append(f"{exp['skipped']} not skipped (skipped={skipped})")
     if "rows" in exp and len(items) != exp["rows"] and not (exp.get("or_saved_estimate") and estimates):
