@@ -11,6 +11,7 @@ Seven layers. The first three run in seconds with no network and run on every PR
 | 5 | Deploy smoke test (on the VPS) | `sh deploy/smoke.sh` | the running container |
 | 6 | CI | runs layers 1 + 3 on every PR (`.github/workflows/tests.yml`) | — |
 | 7 | One-day manual check on Telegram | checklist below | your phone |
+| 8 | Calorie accuracy vs ChatGPT and INDB/USDA (32 dishes, exact grams/ml) | `python evals/accuracy/run_accuracy.py` | data files; ChatGPT answers |
 
 `tests/test_mcp_server.py` skips itself if `mcp` is missing or is 2.x (which renamed FastMCP); production pins 1.26.0.
 
@@ -47,3 +48,16 @@ search → log → summary round trip on a **copy** of the database; error lines
 - [ ] Send the same meal twice → logged once
 - [ ] 00:00 summary arrives and its total matches what you logged
 - [ ] No breakfast ask in the morning
+
+## Layer 8: calorie accuracy vs ChatGPT
+Each dish in `evals/accuracy/dishes.json` is given in exact grams/ml, so all three numbers are for
+the same amount: **app** (the real bot logs it), **source** (INDB/USDA per-100 g x grams, code only)
+and **ChatGPT**.
+1. Get ChatGPT's numbers: `python evals/accuracy/run_accuracy.py --write-prompt` prints a message;
+   paste it into ChatGPT and save its JSON reply as `evals/accuracy/chatgpt_answers.json`.
+   (Or `--openai` with an `OPENAI_API_KEY` to ask the API directly.)
+2. Run: `NUTRIMATE_REAL_DATA=... python evals/accuracy/run_accuracy.py` (`--no-app` skips the bot:
+   seconds instead of ~1 hour on the free Gemini tier).
+3. Read `evals/accuracy/report.md` (git-ignored). The "Why" column says what caused a gap:
+   different food, portion (grams differ from the stated amount), butter/oil not added,
+   bad source data (impossible per-100 g values), or source and ChatGPT disagree (the data, not the bot).

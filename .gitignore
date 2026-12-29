@@ -4,3 +4,4 @@ __pycache__/
 *.egg-info/
 data/
 .env
+evals/accuracy/report.md
