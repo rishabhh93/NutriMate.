@@ -16,9 +16,41 @@ def search_foods(conn: sqlite3.Connection, query: str) -> dict:
     return {"results": foods.search(conn, query)}
 
 
+# Words the user may type for a meal. The model passes the word on; the server picks the slot.
+MEAL_WORDS = {
+    "breakfast": "breakfast", "nashta": "breakfast", "naashta": "breakfast", "morning": "breakfast",
+    "lunch": "lunch", "dopahar": "lunch", "afternoon": "lunch",
+    "snack": "snack", "snacks": "snack", "evening": "snack", "shaam": "snack",
+    "dinner": "dinner", "supper": "dinner", "raat": "dinner", "night": "dinner",
+}
+
+
+def resolve_slot(conn: sqlite3.Connection, meal_word: str | None, local_date: str | None):
+    """Which meal to file under. Order: the meal word the user typed; else the meal a reminder
+    is waiting on; else the user's own reminder times (meals.infer_slot).
+    Returns (slot, local_date, error)."""
+    word = (meal_word or "").strip().lower()
+    if word:
+        for w in word.replace("-", " ").split():
+            if w in MEAL_WORDS:
+                return MEAL_WORDS[w], local_date, None
+        return None, local_date, (f"'{meal_word}' is not a meal; ask the user which meal it was "
+                                  "(breakfast, lunch, snack or dinner), or leave meal_word empty")
+    now = meals.now_utc()
+    pending = reminders.pending_prompt(conn, now)
+    if pending is not None:
+        return pending["slot"], local_date or pending["local_date"], None
+    return meals.infer_slot(conn, now), local_date, None
+
+
 def log_meal(conn: sqlite3.Connection, items: list[dict], slot: str | None = None,
-             local_date: str | None = None) -> dict:
-    """Save a meal. items = [{food_id, quantity, unit}]. unit is 'g' or a portion unit from search_foods."""
+             local_date: str | None = None, meal_word: str | None = None) -> dict:
+    """Save a meal. items = [{food_id, quantity, unit}]. unit is 'g' or a portion unit from search_foods.
+    The chat model passes only meal_word (what the user typed); `slot` is for code callers."""
+    if slot is None:
+        slot, local_date, err = resolve_slot(conn, meal_word, local_date)
+        if err:
+            return {"error": err}
     try:
         r = meals.log_meal(conn, items=items, slot=slot, local_date=local_date)
     except UnknownUnit as e:
@@ -133,8 +165,12 @@ def list_saved_meals(conn: sqlite3.Connection) -> dict:
 
 
 def log_saved_meal(conn: sqlite3.Connection, name: str, slot: str | None = None, scale: float = 1.0,
-                   local_date: str | None = None) -> dict:
+                   local_date: str | None = None, meal_word: str | None = None) -> dict:
     """Log a saved meal as eaten. Only call when the user says they had it."""
+    if slot is None:
+        slot, local_date, err = resolve_slot(conn, meal_word, local_date)
+        if err:
+            return {"error": err}
     try:
         r = saved.log_saved(conn, name, slot=slot, scale=scale, local_date=local_date)
     except ValueError as e:

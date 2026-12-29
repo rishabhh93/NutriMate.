@@ -5,7 +5,8 @@ dishes are far off. The corrections CSV is personal data: keep it in the git-ign
 
 Columns: indb_name, kcal_100g, protein_100g, carb_100g, fat_100g, serving_unit, serving_g, source
   - indb_name matches an INDB food name exactly (spaces and case ignored)
-  - values are per 100 g as served; serving_unit/serving_g add one typical portion
+  - values are per 100 g as served; serving_unit/serving_g give one typical portion, which
+    replaces INDB's own portion weights for that dish (they came from the same wrong recipes)
   - source is 'chatgpt' (the only kind for now)
 Matched rows get the new numbers and quality='chatgpt'; re-importing INDB never overwrites them.
 Rows with a missing number, kcal over 900 or no matching INDB food are reported and skipped.
@@ -62,8 +63,10 @@ def import_corrections(conn, path: str) -> dict:
             unit = (row.get("serving_unit") or "").strip().lower()
             grams = _num(row.get("serving_g"))
             if unit and grams and grams > 0 and unit not in ("g", "gram", "grams"):
-                conn.execute("INSERT INTO food_unit(food_id, unit_name, grams) VALUES (?,?,?) "
-                             "ON CONFLICT(food_id, unit_name) DO UPDATE SET grams=excluded.grams",
+                # INDB's own portion weights came from its wrong recipes (cooking water, whole batches:
+                # 1 boiled egg = 151 g, 1 plate pakora = 674 g), so the checked serving replaces them.
+                conn.execute("DELETE FROM food_unit WHERE food_id = ?", (food_id,))
+                conn.execute("INSERT INTO food_unit(food_id, unit_name, grams) VALUES (?,?,?)",
                              (food_id, unit, grams))
             out["updated"] += 1
     conn.commit()

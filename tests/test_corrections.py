@@ -57,7 +57,7 @@ def test_import_replaces_numbers_and_adds_the_serving(conn, tmp_path):
     row = conn.execute("SELECT * FROM food WHERE name='Hot tea (Garam Chai)'").fetchone()
     assert (row["kcal_100g"], row["protein_100g"], row["carb_100g"], row["fat_100g"]) == (40, 1.5, 6, 1.1)
     assert row["quality"] == "chatgpt"
-    assert foods.units_for(conn, row["id"])["cup"] == 150
+    assert foods.units_for(conn, row["id"]) == {"cup": 150}     # INDB's "tea cup" (212.5 g) is gone
     assert quality(conn, "Instant coffee") == "unverified"
     again = corrections_import.import_corrections(conn, str(p))
     assert again["updated"] == 1
