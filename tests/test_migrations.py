@@ -41,3 +41,13 @@ def test_migrate_twice_is_a_no_op(tmp_path):
     c.execute("UPDATE reminder_slot SET local_time='15:30' WHERE name='lunch'"); c.commit()
     db.migrate(c)                                      # a restart must not reset his own times
     assert c.execute("SELECT local_time FROM reminder_slot WHERE name='lunch'").fetchone()[0] == "15:30"
+
+
+def test_upgrade_to_v5_labels_indb_numbers(tmp_path):
+    c = old_db(tmp_path / "n.db", upto=4)
+    c.execute("INSERT INTO food(source, name, aliases, kcal_100g, protein_100g, carb_100g, fat_100g) "
+              "VALUES ('indb','Fine dish','',100,5,10,4.4), ('indb','Broken dish','',300,2,2,2)")
+    c.commit()
+    db.migrate(c)
+    q = {r[0]: r[1] for r in c.execute("SELECT name, quality FROM food")}
+    assert q == {"Egg": None, "Fine dish": "unverified", "Broken dish": "implausible"}

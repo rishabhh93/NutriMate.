@@ -62,7 +62,13 @@ def _compute_item(conn, food_id: int, quantity: float, unit: str) -> dict:
     per100 = Nutrients(D(food["kcal_100g"]), D(food["protein_100g"]),
                        D(food["carb_100g"]), D(food["fat_100g"]))
     n = scale(per100, grams).rounded()
-    warnings = [w for w in [atwater_warning(per100)] if w]
+    quality = food["quality"] if "quality" in food.keys() else None
+    if quality == "implausible":
+        warnings = [f"{food['name']}: this number looks wrong in the source data"]
+    elif quality == "unverified":
+        warnings = [f"{food['name']}: unverified number"]
+    else:
+        warnings = [w for w in [atwater_warning(per100)] if w]
     return {
         "food_id": food_id, "description_raw": food["name"], "quantity": quantity,
         "unit": unit, "grams": float(r2(grams)), "kcal": float(n.kcal),

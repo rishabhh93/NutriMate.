@@ -50,9 +50,9 @@ def test_import_is_idempotent_and_searchable(tmp_path):
     db.migrate(conn)
 
     first = indb_import.import_indb(conn, str(xlsx))
-    assert first == {"inserted": 2, "updated": 0, "skipped": 1}
+    assert first == {"inserted": 2, "updated": 0, "skipped": 1, "kept_corrected": 0}
     second = indb_import.import_indb(conn, str(xlsx))
-    assert second == {"inserted": 0, "updated": 2, "skipped": 1}
+    assert second == {"inserted": 0, "updated": 2, "skipped": 1, "kept_corrected": 0}
     assert conn.execute("SELECT COUNT(*) FROM food WHERE source='indb'").fetchone()[0] == 2
 
     hits = foods.search(conn, "tea")

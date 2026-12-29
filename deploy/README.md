@@ -35,6 +35,15 @@ your own estimates, imported into `./data` (never into git).
   ```bash
   docker compose -f deploy/docker-compose.yml exec nutrimate python -m nutrimate.usda_import /data/usda --starter
   ```
+- Corrected dish numbers: INDB counts frying oil and cooking water wrongly for about half its dishes,
+  so its numbers are replaced from the private `data/dish_corrections.csv` (checked ChatGPT estimates,
+  never in git). After copying a new version of that file into `./data`, run (safe to re-run; re-importing
+  INDB never overwrites corrected dishes):
+  ```bash
+  docker compose -f deploy/docker-compose.yml exec -T nutrimate python -m nutrimate.corrections_import /data/dish_corrections.csv
+  ```
+  Until a dish is corrected, the bot adds "⚠️ unverified number" (or "⚠️ this number looks wrong in the
+  source data") under the meal.
 - Logs: `docker compose -f deploy/docker-compose.yml logs --tail 100`
 - Stop: `docker compose -f deploy/docker-compose.yml down` (the bot just goes quiet; data stays in `./data`)
 - Change the AI model: edit `model:` in `deploy/hermes/config.yaml`, rebuild. No code change needed.

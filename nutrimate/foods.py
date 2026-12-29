@@ -81,7 +81,8 @@ def _whole_word(name: str, aliases: str, phrase: str) -> bool:
 
 def search(conn: sqlite3.Connection, query: str, limit: int = 8) -> list[dict]:
     """Full-text search over names and aliases. The caller (LLM) picks one id.
-    Order: exact name, the user's own estimates, staple foods (STAPLES), then the rest."""
+    Order: exact name, the user's own estimates, staple foods (STAPLES), then the rest, where
+    unchecked INDB numbers (quality unverified/implausible) come after checked ones."""
     tokens = re.findall(r"[a-z0-9]+", query.lower())
     # "eggs" -> "egg", "bananas" -> "banana": names are stored in the singular
     tokens = [t[:-1] if len(t) > 3 and t.endswith("s") and not t.endswith("ss") else t for t in tokens]
@@ -94,6 +95,7 @@ def search(conn: sqlite3.Connection, query: str, limit: int = 8) -> list[dict]:
            WHERE food_fts MATCH ? ORDER BY (lower(trim(f.name)) = ?) DESC,
                     (instr(' ' || replace(replace(replace(replace(lower(f.name),'/',' '),'(',' '),')',' '),',',' ') || ' ' || lower(f.aliases) || ' ',
                            ' ' || ? || ' ') > 0) DESC,
+                    (coalesce(f.quality, '') IN ('unverified', 'implausible')),
                     (f.source != 'indb') DESC, bm25(food_fts), length(f.name) LIMIT ?""",
         (match, phrase, phrase, limit),
     ).fetchall()
@@ -118,6 +120,7 @@ def _row(conn: sqlite3.Connection, r) -> dict:
     return {
         "id": r["id"], "name": r["name"], "source": r["source"],
         "state_note": r["state_note"],
+        "quality": r["quality"] if "quality" in r.keys() else None,
         "per_100g": {"kcal": r["kcal_100g"], "protein_g": r["protein_100g"],
                      "carb_g": r["carb_100g"], "fat_g": r["fat_100g"]},
         "units": units_for(conn, r["id"]),

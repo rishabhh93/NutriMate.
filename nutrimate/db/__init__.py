@@ -9,6 +9,7 @@ MIGRATIONS = [
     (2, "002_reminders.sql"),
     (3, "003_saved.sql"),
     (4, "004_new_schedule.sql"),
+    (5, "005_food_quality.sql"),
 ]
 
 
