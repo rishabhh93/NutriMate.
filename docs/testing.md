@@ -37,7 +37,8 @@ The free tier is rate-limited, so a full run takes several minutes. Add cases in
 cd ~/nutrimate && git pull && docker compose -f deploy/docker-compose.yml up -d --build && sh deploy/smoke.sh
 ```
 Checks: checkout = GitHub main; the container runs that code; SOUL.md is current; container healthy;
-`nm_reminders` job exists; schema version; reminder times; food counts per source, no demo foods; a
+`nm_reminders` job exists; schema version; reminder times; food counts per source, no demo foods; every
+INDB dish corrected (FAIL means: run `nutrimate.corrections_import`, see deploy/README.md); a
 search → log → summary round trip on a **copy** of the database; error lines in recent logs (warning only).
 
 ## Layer 7: one-day manual check

@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from nutrimate import db, estimates_import, indb_import, meals, usda_import  # noqa: E402
+from nutrimate import corrections_import, db, estimates_import, indb_import, meals, usda_import  # noqa: E402
 
 
 def build_home(tmp: Path, python: str, data: Path) -> tuple[Path, Path]:
@@ -33,6 +33,8 @@ def build_home(tmp: Path, python: str, data: Path) -> tuple[Path, Path]:
     usda_import.import_usda(conn, str(data / "usda"), usda_import.STARTER_FOODS)
     if (data / "my_estimates.csv").exists():
         estimates_import.import_estimates(conn, str(data / "my_estimates.csv"))
+    if (data / "dish_corrections.csv").exists():
+        corrections_import.import_corrections(conn, str(data / "dish_corrections.csv"))
     conn.close()
     home = tmp / "home"; (home / "scripts").mkdir(parents=True)
     cfg = (ROOT / "deploy/hermes/config.yaml").read_text()
