@@ -116,3 +116,28 @@ def test_paneer_finds_plain_paneer(real):
     if not real.execute("SELECT 1 FROM food WHERE lower(name) IN ('paneer', 'paneer (100 g)')").fetchone():
         pytest.skip("no plain paneer row (add it to my_estimates.csv)")
     assert top(real, "paneer", 1)[0] in ("paneer", "paneer (100 g)")
+
+
+CORRECTIONS = Path(ROOT or ".") / "dish_corrections.csv"
+
+
+@pytest.mark.skipif(not CORRECTIONS.exists(), reason="no dish_corrections.csv in NUTRIMATE_REAL_DATA")
+def test_every_indb_dish_is_corrected_and_logs_the_new_numbers(tmp_path):
+    import csv
+
+    from nutrimate import corrections_import, tools
+    conn = db.connect(tmp_path / "c.db")
+    db.migrate(conn)
+    indb_import.import_indb(conn, str(Path(ROOT) / "INDB.xlsx"))
+    r = corrections_import.import_corrections(conn, str(CORRECTIONS))
+    assert not r["unmatched"] and not r["skipped"]
+    left = conn.execute("SELECT COUNT(*) FROM food WHERE source='indb' AND quality IS NOT 'chatgpt'").fetchone()[0]
+    assert left == 0
+    want = {corrections_import.norm(row["indb_name"]): float(row["kcal_100g"])
+            for row in csv.DictReader(open(CORRECTIONS, encoding="utf-8-sig"))}
+    for query in ("masala vada", "urad dal", "samosa"):
+        hit = next(h for h in foods.search(conn, query) if h["source"] == "indb")
+        out = tools.log_meal(conn, [{"food_id": hit["id"], "quantity": 200, "unit": "g"}],
+                             slot="snack", local_date="2000-01-01")
+        assert out["totals"]["kcal"] == pytest.approx(2 * want[corrections_import.norm(hit["name"])], abs=1)
+        assert out["warnings"] == []

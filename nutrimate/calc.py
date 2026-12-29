@@ -67,3 +67,20 @@ def atwater_warning(n: Nutrients, tolerance: float = 0.15, min_kcal: float = 20)
             f"(4P+4C+9F = {float(expected):.0f}); check the food data"
         )
     return None
+
+
+def implausible_reason(n: Nutrients) -> str | None:
+    """Numbers that cannot be right for a food: more kcal than pure fat, or kcal more than 25% away
+    from 4P + 4C + 9F. Same rule as db/005_food_quality.sql."""
+    if n.kcal > D(900):
+        return f"{float(n.kcal):.0f} kcal/100 g is more than pure fat"
+    expected = 4 * n.protein_g + 4 * n.carb_g + 9 * n.fat_g
+    if n.kcal >= D(20) and abs(expected - n.kcal) > n.kcal * D("0.25"):
+        return f"{float(n.kcal):.0f} kcal/100 g but the macros give {float(expected):.0f}"
+    return None
+
+
+def indb_quality(kcal: float, protein: float, carb: float, fat: float) -> str:
+    """Quality label for raw INDB numbers: 'implausible' or 'unverified'."""
+    bad = implausible_reason(Nutrients(D(kcal), D(protein), D(carb), D(fat)))
+    return "implausible" if bad else "unverified"

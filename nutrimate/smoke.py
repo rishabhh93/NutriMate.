@@ -32,6 +32,11 @@ def run(path: str, expected_slots: dict | None = EXPECTED_SLOTS) -> list[tuple[b
         ok(counts.get(src, 0) > 0, f"{src} foods: {counts.get(src, 0)}")
     ok("test" not in counts, f"no demo foods (test: {counts.get('test', 0)})")
     ok(counts.get("usda", 0) < 100, f"USDA rows look sane ({counts.get('usda', 0)})")
+    q = dict(live.execute("SELECT coalesce(quality, 'none'), COUNT(*) FROM food WHERE source='indb' "
+                          "GROUP BY 1").fetchall())
+    ok(q.get("unverified", 0) + q.get("implausible", 0) == 0,
+       f"INDB dishes corrected: {q.get('chatgpt', 0)}, unverified: {q.get('unverified', 0)}, "
+       f"wrong in source: {q.get('implausible', 0)}")
 
     # tool round-trip on a copy, so the real history is never touched
     with tempfile.TemporaryDirectory() as t:

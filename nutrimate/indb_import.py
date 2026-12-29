@@ -6,6 +6,7 @@ into the repo.
 
 Reads the .xlsx with the standard library (zipfile + XML), so no extra packages are needed.
 Idempotent: a row is identified by (source='indb', source_ref=food_code); re-running updates it.
+Rows already corrected by corrections_import (quality='chatgpt') are never overwritten.
 """
 from __future__ import annotations
 
@@ -71,7 +72,9 @@ def import_indb(conn: sqlite3.Connection, path: str) -> dict:
     """Insert or update every INDB row. Returns counts."""
     from .foods import add_food  # local import keeps this module light
 
-    inserted = updated = skipped = 0
+    from .calc import indb_quality
+
+    inserted = updated = skipped = kept = 0
     for r in read_rows(path):
         code = r.get("food_code")
         name = r.get("food_name")
@@ -90,24 +93,28 @@ def import_indb(conn: sqlite3.Connection, path: str) -> dict:
                 units[unit] = round(grams, 1)
 
         state = "recipe" if str(code).startswith(("ASC", "BFP", "OSR")) else None
-        existing = conn.execute("SELECT id FROM food WHERE source='indb' AND source_ref=?",
+        quality = indb_quality(kcal, prot, carb, fat)
+        existing = conn.execute("SELECT id, quality FROM food WHERE source='indb' AND source_ref=?",
                                 (str(code),)).fetchone()
         if existing is None:
-            add_food(conn, name=str(name), kcal_100g=kcal, protein_100g=prot, carb_100g=carb,
-                     fat_100g=fat, source="indb", source_ref=str(code), state_note=state,
-                     dataset_version="indb-xlsx", units=units)
+            food_id = add_food(conn, name=str(name), kcal_100g=kcal, protein_100g=prot, carb_100g=carb,
+                               fat_100g=fat, source="indb", source_ref=str(code), state_note=state,
+                               dataset_version="indb-xlsx", units=units)
+            conn.execute("UPDATE food SET quality=? WHERE id=?", (quality, food_id))
             inserted += 1
+        elif existing["quality"] == "chatgpt":
+            kept += 1                                 # corrected numbers win over the raw INDB file
         else:
             conn.execute("UPDATE food SET name=?, kcal_100g=?, protein_100g=?, carb_100g=?, "
-                         "fat_100g=?, state_note=? WHERE id=?",
-                         (str(name), kcal, prot, carb, fat, state, existing["id"]))
+                         "fat_100g=?, state_note=?, quality=? WHERE id=?",
+                         (str(name), kcal, prot, carb, fat, state, quality, existing["id"]))
             for u, g in units.items():
                 conn.execute("INSERT INTO food_unit(food_id, unit_name, grams) VALUES (?,?,?) "
                              "ON CONFLICT(food_id, unit_name) DO UPDATE SET grams=excluded.grams",
                              (existing["id"], u, g))
             updated += 1
     conn.commit()
-    return {"inserted": inserted, "updated": updated, "skipped": skipped}
+    return {"inserted": inserted, "updated": updated, "skipped": skipped, "kept_corrected": kept}
 
 
 if __name__ == "__main__":
