@@ -27,8 +27,18 @@ reset=$($C exec -T nutrimate python -c "from gateway.config import load_gateway_
 if [ "$reset" = "daily 4" ]; then pass "chat resets daily at 04:00 (keeps model calls small)"
 else fail "chat reset policy is '${reset:-unknown}', expected 'daily 4' (deploy/hermes/config.yaml session_reset)"; fi
 
+# Docker's first health check runs ~60 s after a (re)start (Dockerfile HEALTHCHECK), so right after
+# `up -d` the status is "starting". Wait for a real answer instead of failing on it.
+wait_max=${HEALTH_WAIT:-120}; waited=0
 health=$(docker inspect --format '{{.State.Health.Status}}' "$($C ps -q nutrimate)" 2>/dev/null)
-[ "$health" = "healthy" ] && pass "container healthy" || fail "container health: ${health:-unknown}"
+[ "$health" = "starting" ] && echo "....  waiting for container health (starting, up to ${wait_max}s)"
+while [ "$health" = "starting" ] && [ "$waited" -lt "$wait_max" ]; do
+  sleep 5; waited=$((waited + 5))
+  health=$(docker inspect --format '{{.State.Health.Status}}' "$($C ps -q nutrimate)" 2>/dev/null)
+done
+after=""; [ "$waited" -gt 0 ] && after=" (after ${waited}s)"
+if [ "$health" = "healthy" ]; then pass "container healthy$after"
+else fail "container health: ${health:-unknown}$after"; fi
 
 if $C exec -T nutrimate hermes cron list 2>/dev/null | grep -q nm_reminders; then pass "reminder job nm_reminders registered"
 else fail "reminder job nm_reminders missing"; fi
