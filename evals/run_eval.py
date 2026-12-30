@@ -95,6 +95,16 @@ def check(dbp: Path, exp: dict, reply: str) -> list[str]:
         bad.append(f"saved meal {exp['saved']!r} missing (saved={saved})")
     for s in exp.get("reply_has", []):
         if s.lower() not in reply.lower(): bad.append(f"reply lacks {s!r}")
+    for w in exp.get("reply_has_day", []):            # day words -> the date the server works out
+        d, _ = meals.resolve_day(w)
+        if d not in reply: bad.append(f"reply lacks {w} = {d}")
+    if "date" in exp:
+        c = sqlite3.connect(dbp)
+        dates = [r[0] for r in c.execute("SELECT local_date FROM meal")]
+        c.close()
+        want = meals.resolve_day(exp["date"])[0]
+        if not dates or any(d != want for d in dates):
+            bad.append(f"meal dates {dates} != {exp['date']} ({want})")
     return bad, names, total
 
 

@@ -25,6 +25,25 @@ MEAL_WORDS = {
 }
 
 
+def _day(day: str | None, local_date: str | None):
+    """The chat model passes `day` (the user's words); code callers pass `local_date`. Returns (date, error)."""
+    if day is None or local_date is not None:
+        return local_date, None
+    if not day.strip():
+        return None, None             # empty = default (today, or the day a reminder is waiting on)
+    return meals.resolve_day(day)
+
+
+def _past_day_needs_meal(day: str | None, local_date: str | None, named: str | None) -> dict | None:
+    """A day before today with no meal named: ask, never borrow today's reminder or clock."""
+    if day is None or not local_date or (named or "").strip():
+        return None
+    if local_date < meals.local_date_for(meals.now_utc()):
+        return {"error": f"which meal was it on {local_date}? ask the user, then pass meal_word "
+                         "(breakfast, lunch, snack or dinner) together with day"}
+    return None
+
+
 def resolve_slot(conn: sqlite3.Connection, meal_word: str | None, local_date: str | None):
     """Which meal to file under. Order: the meal word the user typed; else the meal a reminder
     is waiting on; else the user's own reminder times (meals.infer_slot).
@@ -44,9 +63,14 @@ def resolve_slot(conn: sqlite3.Connection, meal_word: str | None, local_date: st
 
 
 def log_meal(conn: sqlite3.Connection, items: list[dict], slot: str | None = None,
-             local_date: str | None = None, meal_word: str | None = None) -> dict:
+             local_date: str | None = None, meal_word: str | None = None, day: str | None = None) -> dict:
     """Save a meal. items = [{food_id, quantity, unit}]. unit is 'g' or a portion unit from search_foods.
-    The chat model passes only meal_word (what the user typed); `slot` is for code callers."""
+    The chat model passes only meal_word and day (what the user typed); `slot`/`local_date` are for code callers."""
+    local_date, err = _day(day, local_date)
+    if err:
+        return {"error": err}
+    if slot is None and (ask := _past_day_needs_meal(day, local_date, meal_word)):
+        return ask
     if slot is None:
         slot, local_date, err = resolve_slot(conn, meal_word, local_date)
         if err:
@@ -111,8 +135,11 @@ def delete_meal(conn: sqlite3.Connection, meal_id: int) -> dict:
     return {"deleted_meal_id": meal_id}
 
 
-def get_day_summary(conn: sqlite3.Connection, local_date: str | None = None) -> dict:
+def get_day_summary(conn: sqlite3.Connection, local_date: str | None = None, day: str | None = None) -> dict:
     """Totals and per-meal breakdown for a day (default: today)."""
+    local_date, err = _day(day, local_date)
+    if err:
+        return {"error": err}
     d = local_date or meals.local_date_for(meals.now_utc())
     out = reports.day_totals(conn, d)
     out["meals"] = day_meals(conn, d)
@@ -125,8 +152,14 @@ def pending_prompt(conn: sqlite3.Connection) -> dict:
     return {"pending": reminders.pending_prompt(conn, meals.now_utc())}
 
 
-def skip_meal(conn: sqlite3.Connection, slot: str | None = None, local_date: str | None = None) -> dict:
+def skip_meal(conn: sqlite3.Connection, slot: str | None = None, local_date: str | None = None,
+              day: str | None = None) -> dict:
     """Record that a meal (breakfast|lunch|snack|dinner) was not eaten. No slot = the meal last asked about."""
+    local_date, err = _day(day, local_date)
+    if err:
+        return {"error": err}
+    if ask := _past_day_needs_meal(day, local_date, slot):
+        return ask
     try:
         return reminders.skip_meal(conn, slot, local_date)
     except ValueError as e:
@@ -165,8 +198,13 @@ def list_saved_meals(conn: sqlite3.Connection) -> dict:
 
 
 def log_saved_meal(conn: sqlite3.Connection, name: str, slot: str | None = None, scale: float = 1.0,
-                   local_date: str | None = None, meal_word: str | None = None) -> dict:
+                   local_date: str | None = None, meal_word: str | None = None, day: str | None = None) -> dict:
     """Log a saved meal as eaten. Only call when the user says they had it."""
+    local_date, err = _day(day, local_date)
+    if err:
+        return {"error": err}
+    if slot is None and (ask := _past_day_needs_meal(day, local_date, meal_word)):
+        return ask
     if slot is None:
         slot, local_date, err = resolve_slot(conn, meal_word, local_date)
         if err:

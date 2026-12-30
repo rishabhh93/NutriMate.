@@ -30,9 +30,9 @@ def search_foods(query: str) -> dict:
 
 
 @mcp.tool()
-def log_meal(items: list[dict], meal_word: str | None = None, local_date: str | None = None) -> dict:
-    """Save a meal. items: [{"food_id": int, "quantity": number, "unit": "g" or a portion unit from search_foods}]. meal_word: ONLY the meal word the user literally typed ("breakfast", "lunch", "snack", "dinner", "nashta"...); otherwise leave it empty and the server picks the meal (a waiting reminder, else Rishabh's own reminder times). Never pass calories; they are computed here."""
-    return tools.log_meal(conn(), items, local_date=local_date, meal_word=meal_word)
+def log_meal(items: list[dict], meal_word: str | None = None, day: str | None = None) -> dict:
+    """Save a meal. items: [{"food_id": int, "quantity": number, "unit": "g" or a portion unit from search_foods}]. meal_word: ONLY the meal word the user literally typed ("breakfast", "lunch", "snack", "dinner", "nashta"...); otherwise leave it empty and the server picks the meal (a waiting reminder, else Rishabh's own reminder times). Never pass calories; they are computed here. day: the user's own words for the day ("yesterday", "kal", "2 days ago"), or empty for today; never compute a date."""
+    return tools.log_meal(conn(), items, meal_word=meal_word, day=day)
 
 
 @mcp.tool()
@@ -54,9 +54,9 @@ def delete_meal(meal_id: int) -> dict:
 
 
 @mcp.tool()
-def get_day_summary(local_date: str | None = None) -> dict:
-    """Totals and the day's meals for a date YYYY-MM-DD (default today). `meals` lists every meal with meal_id, slot and items (item_id, food, quantity, grams, kcal): use it to find ids before editing, deleting or saving."""
-    return tools.get_day_summary(conn(), local_date)
+def get_day_summary(day: str | None = None) -> dict:
+    """Totals and the day's meals for one day (call once per day asked about). day: the user's own words for the day ("today", "yesterday", "kal", "2 days ago", "monday"), or empty for today. Never compute or write a date yourself: the server knows the date and the 04:00 day start. `meals` lists every meal with meal_id, slot and items (item_id, food, quantity, grams, kcal): use it to find ids before editing, deleting or saving."""
+    return tools.get_day_summary(conn(), day=day)
 
 
 @mcp.tool()
@@ -66,9 +66,9 @@ def pending_prompt() -> dict:
 
 
 @mcp.tool()
-def skip_meal(slot: str | None = None, local_date: str | None = None) -> dict:
-    """Record that a meal was not eaten. slot: breakfast|lunch|snack|dinner. If the user did not name a meal (just "skip"), leave slot empty: it skips the meal they were last asked about, and the result says which one."""
-    return tools.skip_meal(conn(), slot, local_date)
+def skip_meal(slot: str | None = None, day: str | None = None) -> dict:
+    """Record that a meal was not eaten. slot: breakfast|lunch|snack|dinner. If the user did not name a meal (just "skip"), leave slot empty: it skips the meal they were last asked about, and the result says which one. day: the user's own words for the day ("yesterday", "kal", "2 days ago"), or empty for today; never compute a date."""
+    return tools.skip_meal(conn(), slot, day=day)
 
 
 @mcp.tool()
@@ -93,9 +93,9 @@ def list_saved_meals() -> dict:
 
 
 @mcp.tool()
-def log_saved_meal(name: str, meal_word: str | None = None, scale: float = 1.0, local_date: str | None = None) -> dict:
-    """Log a saved meal as eaten (e.g. user says 'usual breakfast'). scale 0.5 = half. Only call when the user says they had it. meal_word: only a meal word the user typed for WHEN they ate it ("had my usual shake for dinner" -> "dinner"); otherwise empty and the server picks the meal."""
-    return tools.log_saved_meal(conn(), name, scale=scale, local_date=local_date, meal_word=meal_word)
+def log_saved_meal(name: str, meal_word: str | None = None, scale: float = 1.0, day: str | None = None) -> dict:
+    """Log a saved meal as eaten (e.g. user says 'usual breakfast'). scale 0.5 = half. Only call when the user says they had it. meal_word: only a meal word the user typed for WHEN they ate it ("had my usual shake for dinner" -> "dinner"); otherwise empty and the server picks the meal. day: the user's own words for the day ("yesterday", "kal", "2 days ago"), or empty for today; never compute a date."""
+    return tools.log_saved_meal(conn(), name, scale=scale, meal_word=meal_word, day=day)
 
 
 if __name__ == "__main__":
