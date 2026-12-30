@@ -127,6 +127,11 @@ def _row(conn: sqlite3.Connection, r) -> dict:
     }
 
 
+# Ends every "portion was guessed" note ("1 piece = 35 g (assumed)"). reports.py counts and strips it,
+# so this marker is the one place that says "the amount was assumed, not given in grams".
+ASSUMED_MARK = " (assumed)"
+
+
 def resolve_grams(conn: sqlite3.Connection, food_id: int, quantity: float, unit: str):
     """Convert (quantity, unit) to grams. Returns (grams, source_kind, assumption|None)."""
     unit_n = unit.strip().lower()
@@ -137,5 +142,5 @@ def resolve_grams(conn: sqlite3.Connection, food_id: int, quantity: float, unit:
     for cand in candidates:
         if cand in units:
             grams = D(quantity) * D(units[cand])
-            return grams, "db_portion", f"1 {cand} = {units[cand]:g} g (assumed)"
+            return grams, "db_portion", f"1 {cand} = {units[cand]:g} g{ASSUMED_MARK}"
     raise UnknownUnit(get_food(conn, food_id)["name"], unit, sorted(units))
