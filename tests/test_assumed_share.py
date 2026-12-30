@@ -34,7 +34,8 @@ def test_guessed_portions_count_and_percentage_is_right(conn, food_ids):
     t = reports.day_totals(conn, DAY)
     assert t["assumed_kcal_share"] == expected > 0
     text = reports.render_daily(conn, DAY)
-    assert f"Heads up: {round(expected * 100)}% of today's calories use assumed portions" in text
+    assert f"Heads up: {round(expected * 100)}% of these calories use assumed portions" in text
+    assert "today" not in text            # also shown for past days ("what did I eat yesterday")
     assert "Send grams" in text
 
 
