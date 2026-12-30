@@ -47,6 +47,10 @@ your own estimates, imported into `./data` (never into git).
 - Logs: `docker compose -f deploy/docker-compose.yml logs --tail 100`
 - Stop: `docker compose -f deploy/docker-compose.yml down` (the bot just goes quiet; data stays in `./data`)
 - Change the AI model: edit `model:` in `deploy/hermes/config.yaml`, rebuild. No code change needed.
+- Chat memory: the bot starts a fresh Telegram chat every day at 04:00 (`session_reset` in
+  `deploy/hermes/config.yaml`). Every model call re-sends the whole chat, so a never-ending chat hits
+  Gemini's free limit (250,000 input tokens/minute) and the bot answers "rate-limiting". Meals are in the
+  database and are not affected. To clear the chat right away, send `/new` (or `/reset`) to the bot.
 - Reminder times: lunch 15:00, snack 18:00, dinner 22:00, summary 00:00 (IST; no breakfast ask), with one
   follow-up after 45 min. They live in the `reminder_slot` table of `./data/nutrimate.db`.
 

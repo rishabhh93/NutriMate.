@@ -9,6 +9,14 @@ model:
   api_key: ${GEMINI_API_KEY}       # filled in from .env
 timezone: Asia/Kolkata
 
+# Start a fresh Telegram chat every day at 04:00 IST (NutriMate's day start). Every model call re-sends
+# the whole chat, and Hermes 0.19 never resets by default: one chat running since Dec 9 blew Gemini's
+# free 250,000 input-tokens/minute limit (Dec 30). Meals live in our database, so only chat text is cleared.
+# Must stay top-level: Hermes reads yaml["session_reset"] and silently ignores it anywhere else.
+session_reset:
+  mode: daily
+  at_hour: 4
+
 # No "Cronjob Response ... To stop or manage this job" header/footer around our reminders.
 cron:
   wrap_response: false

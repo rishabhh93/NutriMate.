@@ -23,6 +23,10 @@ else fail "running container code ($cont) differs from checkout ($host): run doc
 if $C exec -T nutrimate sh -c 'cmp -s /app/deploy/hermes/SOUL.md "$HERMES_HOME/SOUL.md"'; then pass "bot instructions (SOUL.md) are current"
 else fail "SOUL.md in use differs from the image: restart the container"; fi
 
+reset=$($C exec -T nutrimate python -c "from gateway.config import load_gateway_config as l; p = l().default_reset_policy; print(p.mode, p.at_hour)" 2>/dev/null | tail -1)
+if [ "$reset" = "daily 4" ]; then pass "chat resets daily at 04:00 (keeps model calls small)"
+else fail "chat reset policy is '${reset:-unknown}', expected 'daily 4' (deploy/hermes/config.yaml session_reset)"; fi
+
 health=$(docker inspect --format '{{.State.Health.Status}}' "$($C ps -q nutrimate)" 2>/dev/null)
 [ "$health" = "healthy" ] && pass "container healthy" || fail "container health: ${health:-unknown}"
 
