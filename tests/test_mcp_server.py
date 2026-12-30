@@ -8,17 +8,17 @@ mcp_server = pytest.importorskip("nutrimate.mcp_server")
 
 EXPECTED = {
     "search_foods": {"query"},
-    "log_meal": {"items", "slot", "local_date"},
+    "log_meal": {"items", "meal_word", "day"},
     "edit_meal_item": {"item_id", "quantity", "unit"},
     "delete_meal_item": {"item_id"},
     "delete_meal": {"meal_id"},
-    "get_day_summary": {"local_date"},
+    "get_day_summary": {"day"},
     "pending_prompt": set(),
-    "skip_meal": {"slot", "local_date"},
+    "skip_meal": {"slot", "day"},
     "save_food": None,                      # many arguments; only the name is pinned
     "save_meal": {"name", "items", "aliases", "meal_id"},
     "list_saved_meals": set(),
-    "log_saved_meal": {"name", "slot", "scale", "local_date"},
+    "log_saved_meal": {"name", "meal_word", "scale", "day"},
 }
 
 

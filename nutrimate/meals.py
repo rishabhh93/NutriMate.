@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from . import foods
@@ -23,6 +24,49 @@ def local_date_for(when_utc: datetime, tz: str = DEFAULT_TZ,
     """Local calendar date, where the 'day' starts at `day_start_hour` (late snacks count for yesterday)."""
     local = when_utc.astimezone(ZoneInfo(tz))
     return (local - timedelta(hours=day_start_hour)).date().isoformat()
+
+
+# Day words the chat model may pass on as the user typed them. The server turns them into dates,
+# because the model does not know today's date (on Dec 31, 2026 it guessed 2025).
+DAY_WORDS = {"today": 0, "aaj": 0, "tonight": 0, "now": 0,
+             "yesterday": 1, "kal": 1, "yday": 1,
+             "day before yesterday": 2, "parso": 2, "parson": 2}
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+MAX_DAYS_BACK = 30
+
+
+def resolve_day(day: str | None, now: datetime | None = None, tz: str = DEFAULT_TZ) -> tuple[str | None, str | None]:
+    """Turn the user's own day word into a NutriMate date (04:00 day start). Returns (date, error).
+
+    Accepts: empty (today), today/aaj, yesterday/kal, day before yesterday/parso, "N days ago",
+    a weekday name (the latest one, today included), or YYYY-MM-DD within the last 30 days.
+    Anything else, a future date or an older one, returns an error so the model asks the user."""
+    today = date.fromisoformat(local_date_for(now or now_utc(), tz))
+    word = " ".join((day or "").strip().lower().replace("_", " ").split())
+    last = word.startswith("last ")
+    if last:
+        word = word[5:]
+    if not word:
+        return today.isoformat(), None
+    back = DAY_WORDS.get(word)
+    if back is None:
+        m = re.fullmatch(r"(\d+) days? ago", word)
+        if m:
+            back = int(m.group(1))
+        elif word in WEEKDAYS:
+            back = (today.weekday() - WEEKDAYS.index(word)) % 7 or (7 if last else 0)
+        else:
+            try:
+                back = (today - date.fromisoformat(word)).days
+            except ValueError:
+                return None, (f"don't understand the day '{day}'; pass the user's own words like "
+                              "'today', 'yesterday' or '2 days ago', or ask which day")
+    if back < 0:
+        return None, f"'{day}' is in the future; ask the user which day they mean"
+    if back > MAX_DAYS_BACK:
+        return None, (f"'{day}' is more than {MAX_DAYS_BACK} days ago; ask the user which day they mean "
+                      "(pass their own words like 'yesterday', never compute a date)")
+    return (today - timedelta(days=back)).isoformat(), None
 
 
 MEAL_SLOTS = ("breakfast", "lunch", "snack", "dinner")
