@@ -31,6 +31,7 @@ your own estimates, imported into `./data` (never into git).
   sh deploy/smoke.sh
   ```
   Every line should say PASS and it ends with `ALL GOOD`. A FAIL line says what to do.
+  Run it right after the update: it waits (up to 2 minutes) for the container's first health check.
 - After an update that changes the USDA starter list, add the new foods (safe to re-run):
   ```bash
   docker compose -f deploy/docker-compose.yml exec nutrimate python -m nutrimate.usda_import /data/usda --starter
