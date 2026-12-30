@@ -77,7 +77,7 @@ def render_daily(conn: sqlite3.Connection, local_date: str, target: dict | None 
     if missing:
         lines.append("Not logged: " + ", ".join(missing) + " (the mystery meals 🤷)")
     if t["assumed_kcal_share"]:
-        lines.append(f"Heads up: {round(t['assumed_kcal_share'] * 100)}% of today's calories use assumed portions "
+        lines.append(f"Heads up: {round(t['assumed_kcal_share'] * 100)}% of these calories use assumed portions "
                      "(piece/bowl sizes). Send grams next time for an exact count.")
     return "\n".join(lines)
 
