@@ -26,6 +26,9 @@ else fail "SOUL.md in use differs from the image: restart the container"; fi
 health=$(docker inspect --format '{{.State.Health.Status}}' "$($C ps -q nutrimate)" 2>/dev/null)
 [ "$health" = "healthy" ] && pass "container healthy" || fail "container health: ${health:-unknown}"
 
+if $C exec -T nutrimate hermes fallback list 2>/dev/null | grep -q gemini-2.5-flash-lite; then pass "fallback model when rate-limited: gemini-2.5-flash-lite"
+else fail "no fallback model configured (deploy/hermes/config.yaml fallback_providers)"; fi
+
 if $C exec -T nutrimate hermes cron list 2>/dev/null | grep -q nm_reminders; then pass "reminder job nm_reminders registered"
 else fail "reminder job nm_reminders missing"; fi
 

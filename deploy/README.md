@@ -47,6 +47,11 @@ your own estimates, imported into `./data` (never into git).
 - Logs: `docker compose -f deploy/docker-compose.yml logs --tail 100`
 - Stop: `docker compose -f deploy/docker-compose.yml down` (the bot just goes quiet; data stays in `./data`)
 - Change the AI model: edit `model:` in `deploy/hermes/config.yaml`, rebuild. No code change needed.
+- Free-tier limits: Google limits each free model per minute (Flash-Lite: 10 requests/minute), and one
+  message uses several requests. When `gemini-2.5-flash` answers 429, Hermes retries that message on
+  `gemini-2.5-flash-lite` (same key, its own limit; `fallback_providers` in `config.yaml`). If both are
+  limited the bot says "rate-limiting": wait a minute and resend. Check with
+  `docker compose -f deploy/docker-compose.yml logs --since 3h nutrimate | grep -iE 'quotaId|429'`.
 - Reminder times: lunch 15:00, snack 18:00, dinner 22:00, summary 00:00 (IST; no breakfast ask), with one
   follow-up after 45 min. They live in the `reminder_slot` table of `./data/nutrimate.db`.
 

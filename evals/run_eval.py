@@ -14,11 +14,13 @@ Case keys: say (list of messages), setup.pending (a slot just asked by a reminde
 import argparse
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -27,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 from nutrimate import corrections_import, db, estimates_import, indb_import, meals, usda_import  # noqa: E402
 
 
-def build_home(tmp: Path, python: str, data: Path) -> tuple[Path, Path]:
+def build_home(tmp: Path, python: str, data: Path, model: str | None = None) -> tuple[Path, Path]:
     dbp = tmp / "eval.db"
     conn = db.connect(dbp); db.migrate(conn)
     indb_import.import_indb(conn, str(data / "INDB.xlsx"))
@@ -41,6 +43,9 @@ def build_home(tmp: Path, python: str, data: Path) -> tuple[Path, Path]:
     cfg = (ROOT / "deploy/hermes/config.yaml").read_text()
     cfg = (cfg.replace("/opt/venv/bin/python", python).replace("PYTHONPATH: /app", f"PYTHONPATH: {ROOT}")
            .replace("/data/nutrimate.db", str(dbp)))
+    if model:  # test one model on its own: swap the main model and drop the fallback chain
+        cfg = re.sub(r"default: \S+", f"default: {model}", cfg, count=1)
+        cfg = re.sub(r"\nfallback_providers:\n(?:  .*\n)+", "\n", cfg)
     (home / "config.yaml").write_text(cfg)
     shutil.copy(ROOT / "deploy/hermes/SOUL.md", home / "SOUL.md")
     return home, dbp
@@ -103,6 +108,9 @@ def main():
     ap.add_argument("--hermes", default="hermes")
     ap.add_argument("--python", default=sys.executable)
     ap.add_argument("--only")
+    ap.add_argument("--pause", type=float, default=0,
+                    help="seconds to wait between cases, to stay under free-tier per-minute limits")
+    ap.add_argument("--model", help="run on this model alone, e.g. gemini-2.5-flash-lite (no fallback)")
     a = ap.parse_args()
     data = Path(os.environ["NUTRIMATE_REAL_DATA"])
     cases = json.loads((ROOT / "evals/phrases.json").read_text())
@@ -110,10 +118,12 @@ def main():
         cases = [c for c in cases if any(o in c["name"] for o in a.only.split(","))]
     passed = 0
     with tempfile.TemporaryDirectory() as t:
-        home, dbp = build_home(Path(t), a.python, data)
+        home, dbp = build_home(Path(t), a.python, data, a.model)
         env = {**os.environ, "HERMES_HOME": str(home), "NUTRIMATE_DB": str(dbp),
                "PYTHONPATH": str(ROOT), "GEMINI_API_KEY": os.environ.get("GEMINI_API_KEY", "x")}
-        for case in cases:
+        for n, case in enumerate(cases):
+            if n and a.pause:
+                time.sleep(a.pause)
             reset(dbp, case.get("setup", {}))
             reply, replies = "", []
             for i, msg in enumerate(case["say"]):
