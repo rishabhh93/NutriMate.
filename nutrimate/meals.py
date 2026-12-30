@@ -28,21 +28,42 @@ def local_date_for(when_utc: datetime, tz: str = DEFAULT_TZ,
 
 # Day words the chat model may pass on as the user typed them. The server turns them into dates,
 # because the model does not know today's date (on Dec 31, 2026 it guessed 2025).
-DAY_WORDS = {"today": 0, "aaj": 0, "tonight": 0, "now": 0,
+DAY_WORDS = {"today": 0, "aaj": 0, "tonight": 0, "now": 0, "this": 0,
              "yesterday": 1, "kal": 1, "yday": 1,
              "day before yesterday": 2, "parso": 2, "parson": 2}
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+                "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+# Said after the day ("yesterday night", "kal raat"): the time of day doesn't change the date.
+TIME_OF_DAY = {"night", "raat", "morning", "subah", "evening", "shaam", "afternoon", "dopahar"}
 MAX_DAYS_BACK = 30
 
 
-def resolve_day(day: str | None, now: datetime | None = None, tz: str = DEFAULT_TZ) -> tuple[str | None, str | None]:
-    """Turn the user's own day word into a NutriMate date (04:00 day start). Returns (date, error).
+def _tidy_day(day: str | None) -> str:
+    words = re.sub(r"[^\w\s-]", " ", (day or "").lower().replace("_", " ")).split()
+    while words and words[0] in ("the", "on", "for"):
+        words = words[1:]
+    if words[:1] == ["last"] and len(words) == 2 and words[1] in TIME_OF_DAY:
+        return "last night"                 # "last night", "last evening": kept as one phrase
+    if len(words) > 1 and words[-1] in TIME_OF_DAY:
+        words = words[:-1]
+    return " ".join(words)
 
-    Accepts: empty (today), today/aaj, yesterday/kal, day before yesterday/parso, "N days ago",
-    a weekday name (the latest one, today included), or YYYY-MM-DD within the last 30 days.
-    Anything else, a future date or an older one, returns an error so the model asks the user."""
-    today = date.fromisoformat(local_date_for(now or now_utc(), tz))
-    word = " ".join((day or "").strip().lower().replace("_", " ").split())
+
+def resolve_day(day: str | None, now: datetime | None = None, tz: str = DEFAULT_TZ) -> tuple[str | None, str | None]:
+    """Turn the user's own day words into a NutriMate date (04:00 day start). Returns (date, error).
+
+    Accepts: empty (today), today/aaj/tonight/this morning, yesterday/kal (+ night/raat...),
+    day before yesterday/parso, "last night", "N days ago/back" (digits or one..ten),
+    a weekday name (the latest one, today included; "last monday" = a week back if today),
+    or YYYY-MM-DD within the last 30 days. Anything else, a future date or an older one,
+    returns an error so the model asks the user."""
+    now = now or now_utc()
+    today = date.fromisoformat(local_date_for(now, tz))
+    word = _tidy_day(day)
+    if word == "last night":
+        # the latest night already over: before 04:00 that is still today's NutriMate day
+        return local_date_for(now - timedelta(hours=12), tz), None
     last = word.startswith("last ")
     if last:
         word = word[5:]
@@ -50,9 +71,10 @@ def resolve_day(day: str | None, now: datetime | None = None, tz: str = DEFAULT_
         return today.isoformat(), None
     back = DAY_WORDS.get(word)
     if back is None:
-        m = re.fullmatch(r"(\d+) days? ago", word)
+        m = re.fullmatch(r"(\d+|" + "|".join(NUMBER_WORDS) + r") days? (?:ago|back)", word)
         if m:
-            back = int(m.group(1))
+            n = m.group(1)
+            back = int(n) if n.isdigit() else NUMBER_WORDS[n]
         elif word in WEEKDAYS:
             back = (today.weekday() - WEEKDAYS.index(word)) % 7 or (7 if last else 0)
         else:

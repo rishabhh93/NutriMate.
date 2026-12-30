@@ -34,6 +34,16 @@ def _day(day: str | None, local_date: str | None):
     return meals.resolve_day(day)
 
 
+def _past_day_needs_meal(day: str | None, local_date: str | None, named: str | None) -> dict | None:
+    """A day before today with no meal named: ask, never borrow today's reminder or clock."""
+    if day is None or not local_date or (named or "").strip():
+        return None
+    if local_date < meals.local_date_for(meals.now_utc()):
+        return {"error": f"which meal was it on {local_date}? ask the user, then pass meal_word "
+                         "(breakfast, lunch, snack or dinner) together with day"}
+    return None
+
+
 def resolve_slot(conn: sqlite3.Connection, meal_word: str | None, local_date: str | None):
     """Which meal to file under. Order: the meal word the user typed; else the meal a reminder
     is waiting on; else the user's own reminder times (meals.infer_slot).
@@ -59,6 +69,8 @@ def log_meal(conn: sqlite3.Connection, items: list[dict], slot: str | None = Non
     local_date, err = _day(day, local_date)
     if err:
         return {"error": err}
+    if slot is None and (ask := _past_day_needs_meal(day, local_date, meal_word)):
+        return ask
     if slot is None:
         slot, local_date, err = resolve_slot(conn, meal_word, local_date)
         if err:
@@ -146,6 +158,8 @@ def skip_meal(conn: sqlite3.Connection, slot: str | None = None, local_date: str
     local_date, err = _day(day, local_date)
     if err:
         return {"error": err}
+    if ask := _past_day_needs_meal(day, local_date, slot):
+        return ask
     try:
         return reminders.skip_meal(conn, slot, local_date)
     except ValueError as e:
@@ -189,6 +203,8 @@ def log_saved_meal(conn: sqlite3.Connection, name: str, slot: str | None = None,
     local_date, err = _day(day, local_date)
     if err:
         return {"error": err}
+    if slot is None and (ask := _past_day_needs_meal(day, local_date, meal_word)):
+        return ask
     if slot is None:
         slot, local_date, err = resolve_slot(conn, meal_word, local_date)
         if err:

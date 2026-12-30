@@ -22,5 +22,7 @@
   {"name": "plain coffee", "say": ["had a coffee"], "expect": {"foods": ["instant coffee"], "no_foods": ["drops"]}},
   {"name": "greeting", "say": ["hi"], "expect": {"rows": 0, "reply_has": ["Rishabh"]}},
 {"name": "ask yesterday and today", "say": ["what did I eat yesterday and today"], "expect": {"rows": 0, "reply_has_day": ["yesterday", "today"]}},
-{"name": "log yesterday", "say": ["yesterday for dinner I had 2 boiled eggs"], "expect": {"rows": 1, "foods": ["egg"], "slot": "dinner", "date": "yesterday"}}
+{"name": "log yesterday", "say": ["yesterday for dinner I had 2 boiled eggs"], "expect": {"rows": 1, "foods": ["egg"], "slot": "dinner", "date": "yesterday"}},
+{"name": "yesterday night, meal named", "say": ["kal raat dinner mein 2 roti khayi"], "expect": {"rows": 1, "foods": ["roti"], "slot": "dinner", "date": "yesterday"}},
+{"name": "past day without a meal asks first", "say": ["yesterday I had 2 boiled eggs"], "expect": {"rows": 0, "reply_has": ["meal"]}}
 ]

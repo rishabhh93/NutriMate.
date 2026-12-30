@@ -33,7 +33,7 @@ def test_every_tool_is_registered_with_its_arguments():
 def test_a_tool_call_goes_through_mcp_to_the_database(tmp_path, monkeypatch):
     monkeypatch.setenv("NUTRIMATE_DB", str(tmp_path / "n.db"))
     monkeypatch.setattr(mcp_server, "_conn", None)
-    from nutrimate import foods
+    from nutrimate import foods, meals
     foods.add_food(mcp_server.conn(), name="Egg, boiled", kcal_100g=155, protein_100g=12.6,
                    carb_100g=1.1, fat_100g=10.6, source="usda", units={"large": 50})
 
@@ -44,6 +44,8 @@ def test_a_tool_call_goes_through_mcp_to_the_database(tmp_path, monkeypatch):
 
     hit = call("search_foods", {"query": "eggs"})["results"][0]
     out = call("log_meal", {"items": [{"food_id": hit["id"], "quantity": 2, "unit": "large"}],
-                            "slot": "dinner", "local_date": "2026-12-01"})
+                            "meal_word": "dinner", "day": "yesterday"})
     assert out["totals"]["kcal"] == 155.0 and "Rishabh" in out["reply_text"]
-    assert call("get_day_summary", {"local_date": "2026-12-01"})["totals"]["kcal"] == 155.0
+    assert out["slot"] == "dinner" and out["local_date"] == meals.resolve_day("yesterday")[0]
+    assert call("get_day_summary", {"day": "yesterday"})["totals"]["kcal"] == 155.0
+    assert call("get_day_summary", {})["totals"]["kcal"] == 0
